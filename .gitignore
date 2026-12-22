@@ -1,0 +1,6 @@
+__pycache__/
+# the player's save
+unlocks.json
+unlocks.json.bak
+# Windows download marks
+*:Zone.Identifier

@@ -1,0 +1,25 @@
+{
+ "source": "MDIC Comex Stat 2025, Banco Central PTAX, World Bank Pink Sheet (CC BY 4.0)",
+ "usd_daily_swing": 0.0094,
+ "brent_monthly_swing": 0.1104,
+ "products": {
+  "quad": {"ncm": "401140", "market_musd": 47.6, "usd_per_tonne": {"china": 6588, "germany": 9672, "japan": 7026, "us": 11989, "france": 5593}, "season": [1.14, 0.92, 1.06, 0.88, 1.01, 0.83, 1.13, 0.95, 1.04, 1.07, 1.0, 0.96], "price_swing": 0.1449},
+  "car": {"ncm": "401110", "market_musd": 694.7, "usd_per_tonne": {"china": 2479, "mexico": 5299, "argentina": 4986, "germany": 10277, "japan": 5748, "us": 9895, "france": 12681, "canada": 7773}, "season": [1.1, 0.89, 0.93, 0.9, 0.96, 0.97, 1.02, 1.1, 0.99, 1.12, 1.02, 1.02], "price_swing": 0.0265},
+  "notebook": {"ncm": "847130", "market_musd": 234.5, "usd_per_tonne": {"china": 197793, "mexico": 310019, "us": 593121, "germany": 640237, "france": 3350224, "canada": 1968089, "japan": 413516}, "season": [0.95, 0.75, 1.05, 1.08, 0.94, 0.99, 1.09, 1.12, 0.95, 1.08, 1.1, 0.9], "price_swing": 0.2597},
+  "emoto": {"ncm": "871160", "market_musd": 112.6, "usd_per_tonne": {"china": 3090, "us": 4269}, "season": [1.2, 0.9, 1.26, 0.74, 0.69, 0.78, 0.95, 0.99, 1.11, 1.06, 1.23, 1.1], "price_swing": 0.5239},
+  "kit": {"ncm": "382219", "market_musd": 675.9, "usd_per_tonne": {"us": 36655, "germany": 80557, "china": 20442, "france": 69377, "canada": 177550, "japan": 59429, "argentina": 65263}, "season": [1.0, 0.81, 0.91, 0.93, 1.02, 0.95, 1.01, 1.1, 1.05, 1.16, 1.05, 1.01], "price_swing": 0.2529},
+  "drink": {"ncm": "220210", "market_musd": 2.2, "usd_per_tonne": {"argentina": 640, "france": 2298, "germany": 561}, "season": [0.73, 0.76, 1.54, 1.19, 0.57, 0.9, 1.34, 1.13, 0.67, 0.85, 1.15, 1.18], "price_swing": 0.5657},
+  "noodle": {"ncm": "190230", "market_musd": 5.9, "usd_per_tonne": {"us": 2849, "china": 1509, "japan": 3941}, "season": [0.91, 0.83, 0.78, 0.89, 0.79, 0.83, 1.2, 0.99, 1.28, 1.09, 1.25, 1.16], "price_swing": 0.1992},
+  "wine": {"ncm": "220421", "market_musd": 512.0, "usd_per_tonne": {"argentina": 3597, "france": 7180, "us": 8497, "germany": 5005}, "season": [0.82, 0.73, 0.79, 0.93, 1.05, 1.02, 1.13, 1.15, 1.17, 1.2, 1.11, 0.91], "price_swing": 0.0493},
+  "perfume": {"ncm": "330300", "market_musd": 246.2, "usd_per_tonne": {"france": 44230, "us": 46953, "dubai": 10907, "china": 4886, "germany": 16712}, "season": [0.91, 0.99, 1.21, 0.97, 0.95, 1.01, 1.15, 1.02, 1.09, 0.74, 0.69, 1.26], "price_swing": 0.4422},
+  "solar": {"ncm": "854143", "market_musd": 1558.8, "usd_per_tonne": {"china": 1546, "mexico": 996, "us": 4322, "france": 178415}, "season": [1.01, 0.98, 1.05, 0.96, 1.11, 0.68, 0.79, 1.03, 0.99, 1.26, 1.06, 1.07], "price_swing": 0.0458},
+  "bearing": {"ncm": "848210", "market_musd": 331.3, "usd_per_tonne": {"china": 5153, "us": 94604, "japan": 13441, "germany": 26050, "france": 27539, "argentina": 13713, "canada": 218365, "mexico": 23805}, "season": [1.13, 0.95, 1.02, 0.94, 0.99, 0.99, 1.07, 1.07, 1.05, 0.97, 0.96, 0.87], "price_swing": 0.0719},
+  "toy": {"ncm": "950300", "market_musd": 352.9, "usd_per_tonne": {"china": 3382, "mexico": 13125, "us": 12496, "germany": 18713, "japan": 12659, "france": 11821}, "season": [0.91, 0.79, 0.84, 0.7, 0.82, 1.02, 1.3, 1.48, 1.27, 1.1, 0.95, 0.82], "price_swing": 0.1396},
+  "fries": {"ncm": "200410", "market_musd": 444.8, "usd_per_tonne": {"argentina": 1518, "us": 1917, "china": 848, "germany": 1529, "france": 1538}, "season": [0.97, 0.88, 1.0, 1.01, 1.07, 0.97, 0.98, 1.03, 1.04, 1.01, 0.99, 1.06], "price_swing": 0.0405},
+  "lentil": {"ncm": "071340", "market_musd": 19.1, "usd_per_tonne": {"canada": 1099, "us": 1188, "argentina": 1078}, "season": [0.72, 0.62, 0.61, 1.03, 0.8, 0.97, 1.23, 1.24, 1.41, 1.34, 1.32, 0.71], "price_swing": 0.0706},
+  "tequila": {"ncm": "220890", "market_musd": 19.4, "usd_per_tonne": {"mexico": 3841, "us": 1887, "argentina": 3673, "germany": 2460}, "season": [1.04, 0.82, 1.15, 0.78, 1.08, 1.03, 0.97, 1.09, 1.09, 0.92, 1.13, 0.9], "price_swing": 0.2853},
+  "brake": {"ncm": "870830", "market_musd": 560.0, "usd_per_tonne": {"china": 4315, "mexico": 11633, "germany": 8699, "japan": 17560, "us": 19119, "france": 10733, "argentina": 3626, "canada": 10678}, "season": [1.07, 0.9, 1.12, 1.02, 0.99, 0.95, 1.06, 1.12, 0.98, 1.05, 0.93, 0.83], "price_swing": 0.0678},
+  "dates": {"ncm": "080410", "market_musd": 8.3, "usd_per_tonne": {"dubai": 4584}, "season": [0.64, 0.45, 0.43, 0.65, 0.9, 1.15, 0.95, 0.93, 1.19, 1.87, 2.06, 0.77], "price_swing": 0.2678},
+  "medicine": {"ncm": "300490", "market_musd": 4600.0, "usd_per_tonne": {"us": 392609, "germany": 160568, "france": 64311, "canada": 1500344, "japan": 646364, "mexico": 24645, "china": 116809, "argentina": 15365}, "season": [1.09, 0.94, 1.09, 0.97, 1.09, 1.06, 1.06, 1.03, 0.95, 0.94, 0.94, 0.82], "price_swing": 0.2365}
+ }
+}
