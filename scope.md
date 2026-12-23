@@ -1,3 +1,5 @@
+The game can be played in the terminal (`python3 play.py`) or in the browser (`python3 server.py`). The visual interface is described in [docs/interface.md](docs/interface.md).
+
 # 1. Concept
 
 Tycoon international trade game where you start an importation company and try to make a living through the months. It's heavily inspired on gamedev tycoon and has specific international trade knowledge.
@@ -6,6 +8,18 @@ Tycoon international trade game where you start an importation company and try t
 
 You will deal with all the technical aspects of the import, while your friend/associate will deal with marketing/sales. First you will choose a type of product to start with, on the selection screen each option has score bars of investment, margin, taxes and complexity.
 When selecting the product you will be contacting your freight fowarder which is the only one who informs you about the shipments data, including status, costs of the operation, legal requirements, and the technical proccess.
+
+## Calendar
+
+One turn is one week. Weeks go from 1 to 52 every year, and a run has up to 10 years. The game only says the year when it isn't the current one: "week 12", or "week 3 of year 2".
+
+## The companies
+
+Every company has an invented name and its own logo: the suppliers, the ones that replace them, the big customers, the companies whose shipments you coordinate, and the 7 multinationals (one for each category) that may want to buy yours.
+
+The companies you sign with also have a person who speaks for them, and shows how they feel:
+- *Big customers:* very happy from 95% of satisfaction, happy from 80%, worried from 50%, and upset below that. Who leaves says goodbye, and stays in the contracts for 8 weeks
+- *Shipments you coordinate:* very happy for 3 weeks after a cargo arrives, worried while nobody tells them about a delay, and upset for 8 weeks after a problem. After that they are calm, but on probation until 6 months have passed
 
 ## 2.1 Evolution
 
@@ -37,8 +51,18 @@ Letting your partner go for any of the other options means buying him out. Inter
 
 - Each product category has a monthly demand, which grows or shrinks over time.
 - You share that demand with competitors. Your part of it is your *market share*.
+- *Categories:* the share that counts is the one of a category, not of a product. There are 7: vehicles and parts, electronics and energy, industrial supplies, food, drinks, health and beauty, leisure and convenience. Your share of a category is the average of your shares of its products, and some weigh much more than others. Some products are in two categories: a main one, and a secondary one where they weigh less
+- *The weights are a secret:* they change every game and the player is never told, with one exception: once a year, Omega's supply chain analyst or Keller + Müller's data analyst finds out how much 2 products weigh. What you sell comes first
 - Your sales depend on the demand, your price compared to the competitors, the performance of your sales/marketing team and the stock you have available.
-- You set the price: higher prices give more margin and fewer sales.
+- You set any price you want: lower prices sell faster, higher prices give more margin and fewer sales.
+- *High prices add to the difficulty of the sale*, and how far you can go compared to the usual price depends on who sells for you. Between the two limits it gets harder little by little:
+
+| Who sells | Harder to sell above | Nobody buys at |
+| --- | --- | --- |
+| Partner | 100% | 200% |
+| Intersales | 150% | 250% |
+| Sales manager | 200% | 300% |
+
 - Unsold stock costs storage, and running out of stock gives sales to the competitors.
 
 *Big customers*
@@ -70,9 +94,14 @@ The "good" way of making extra money: it's honest and steady, but earns less tha
 *Data analyst*
 
 Sales and Marketing can hire a data analyst for 4,000 LC per month. The analyst unlocks a default dashboard with:
-- your market share per product category
+- your market share per category (which products are in it, and how much they weigh, is a secret)
 - the growing demands per product category
 - predictions of demand for the next months (they can be wrong, and don't foresee legal changes)
+- graphs of your sales: value per week, sales by product, margin, market share and weeks without stock
+
+In the visual interface the analyst is a character, who comments on your sales when you open the Market: what ran out, what doesn't sell, prices out of the market, what is growing.
+
+*Seasons:* nobody knows from the start in which months a product sells best. You learn it by selling: after 26 weeks with sales of a product (they don't need to be in a row), its best months are unlocked. The analyst also shows the 12 months in a graph. The seasons follow the real imports, but are stronger: in some month every legal product sells at least about 35% more or less than its average.
 
 *Mid-tier data analyst (Omega Trading)*
 
@@ -82,8 +111,8 @@ While you work with Omega Trading, you can hire their data analyst for 8,000 LC 
 
 While you work with Keller + Müller, they offer an in-house senior data analyst for 12,000 LC per month, 3x the price of the regular one. He replaces the regular analyst, and his dashboard is way more precise and detailed:
 - predictions are more accurate and reach further ahead
-- market share and demand are detailed per product, not only per category
-- shows the competitors' prices and market share
+- your market share is also shown per product, not only per category
+- a market study every year: how much 2 products weigh in their categories
 
 Without an analyst you only see your own sales, stock and money.
 
@@ -156,12 +185,27 @@ When something only you can decide comes up (offers, big customers, oxidized pro
 - The price is their downside: it only pays off with high-margin operations, so you can't sustain it in the early game
 
 
+## Warehouse
+
+Every product takes space, in cubic meters: a quad bike tire 0.06, an electric motorcycle 1.2, a perfume 0.0008. You start with a garage and invest to grow, one tier at a time.
+
+| Tier | Space | Price |
+|---|---|---|
+| Garage | 60 m³ | yours from the start |
+| Small warehouse | 250 m³ | 60,000 LC |
+| Big warehouse | 1,000 m³ | 250,000 LC |
+| Distribution center | 4,000 m³ | 900,000 LC |
+
+- *No space:* what doesn't fit waits at the port, for 2% of its cost per week, and comes in as you sell. You can't sell what is at the port, and perishables expire there too
+- *Keller + Müller's warehouse:* their clients can rent 1,500 m³ more for 1,500 LC per month. It is filled after yours is full. You can only stop renting it, or leave Keller + Müller, when it is empty
+- *Supply chain analyst:* only orders what will fit, and says when there is no space
+
 ## Money and currencies
 
 - The company's money is the *LC* (local coin). Sales, taxes, salaries, storage and fines are in LC.
 - Suppliers and international freight are paid in *Dollar (USD)* or *Euro (EUR)*.
 - Exchange rates change every day, so the cost of an order in LC can change between placing it and paying for it.
-- *Dollar wallet:* you can buy dollars when the quote is good, and sell them (the bank keeps 1% each way, and selling pays 8% of IOF). Suppliers and freight are paid with your dollars first, and with LC when they run out. If you run out of LC, the bank sells your dollars.
+- *Dollar wallet:* you can buy dollars when the quote is good, and sell them (the bank keeps 1% each way, and selling pays 8% of IOF). Suppliers and freight are paid with your dollars first, and with LC when they run out. A switch keeps your dollars instead: everything is paid in LC, until you turn it back. If you run out of LC, the bank sells your dollars.
 - *Politics:* with a left wing president in your country the dollar slowly rises, up to 6 LC, with a right wing one it slowly falls, down to 2 LC in the best cases.
 - *Graph:* the data analyst shows how the dollar moved in the last year.
 
@@ -264,13 +308,13 @@ There's a new or changed law each three months, announced 4 weeks before by the 
 
 ### The factory
 
-It happens once per game. On week 96, at the end of the second year, a multinational starts building a factory in your country, for the legal product you sell the most (in LC). On week 104 it starts selling, 15% below the cheapest way of importing that product.
+It happens once per game. In week 45 of year 2, a multinational starts building a factory in your country, for the legal product you sell the most (in LC). In week 1 of year 3 it starts selling, 15% below the cheapest way of importing that product.
 - You lose 10% of your sales of that product every week, big customers included. After 10 weeks nobody buys it from you anymore, and what is left becomes scrap
 - If you meet their price, you stop losing sales, but lose money on each import operation. It's useful to get rid of the stock. What they already took doesn't come back, and they lower the price when importing gets cheaper
 
 ### Elections
 
-Your country, Canada, France, Germany, Japan and Mexico elect a left or right wing president every 2 years. The election period is the 8 weeks in the middle of the year (the first one is on the second year, on week 74). The other countries always stay the same.
+Your country, Canada, France, Germany, Japan and Mexico elect a left or right wing president every 2 years. The election period is the 8 weeks in the middle of the year (the first one is in week 23 of year 2). The other countries always stay the same.
 
 - *When it starts:* extra tariffs, president taxes and new license demands are dropped
 - *During the 8 weeks:* only laws that help the trade pass (lower duties, no more license)
@@ -358,6 +402,23 @@ The president of your country taxes everything you import, the others tax only w
 
 *Japan:* rare playcards, rare action figures, noodles, sake, prepared fish, live fishes, videogame consoles, portable videogame consoles
 
+### Sale difficulty
+
+How hard it is to sell a product, whatever its import is like:
+
+| Difficulty | Products | Sales lost with your partner | With Intersales, or a manager alone | With a manager and 5 salesmen |
+|---|---|---|---|---|
+| *Sells like water* | the prohibited ones | none | none | none |
+| *Easy* | quad bike tires, beverages, noodles, brake kits, lentils, medicines, cigarettes | none | none | none |
+| *Medium* | car tires, notebooks, toys, Argentine wine, frozen fries, bearings, designer perfume, dates | 25% | 12.5% | none |
+| *Hard* | electric motorcycles, test kits, solar panels, precision bearings, premium brake kits, fine wine, tequila, Arabian perfume | *all: your partner can't sell them* | 22.5% | none |
+
+A manager takes away half of the difficulty alone, and each salesman takes 1/5 of the rest. The percentages are of your selling power, against the competitors. The prohibited products also sell without a customer base and have no seasons. All the others have seasons.
+
+*What your partner can't sell:* the hard products only fill the warehouse until you hire Intersales or a sales manager. Nobody tells you this at first. The data analyst notices it, warns you once in the news, and repeats it in the Market while there is stock. With an analyst, the order screen also warns you before you buy.
+
+*The more you sell, the easier it gets:* the difficulty of a product falls as your share of its market grows, and is gone at 40%. At that share your selling power for it is also 25% bigger, because everybody knows you. This works for easy products too, but not for the prohibited ones, and it doesn't help your partner with the hard ones.
+
 ### Product difficulty
 
 Prohibited (grey market) products have better margins than common ones and are very easy to sell: demand is high from the first day, without building a customer base. The legal way to get close to those margins is to import more complex products. Regular cigarettes are legal and have a good margin, but need a license and pay huge taxes.
@@ -376,25 +437,37 @@ Prohibited (grey market) products have better margins than common ones and are v
 
 Each country has its own suppliers, all with invented names (`suppliers.py`). When you order, you choose between them:
 - *Price:* compared to the average of the country
-- *Delays:* chance of shipping 1 to 3 weeks late
+- *Delays:* chance of shipping 1 to 3 weeks late (up to 5 with the worst ones)
 - *Defects:* chance of 5% to 30% of the units coming bad. You lose them, insurance doesn't cover it
 - *Minimum order and deposit:* cheap suppliers ask for more of both
 - *Loyalty:* 1% off for every 3 orders delivered by the same supplier, up to 5%
 
-Supplier prices also change every week.
+*Each run has its own market:* 25% to 45% of the suppliers you could have aren't there when a run starts, and which ones changes every time. Every 3 months there's a 70% chance of a batch of 1 to 3 of them arriving, but there's always somebody missing. Every product and every open country always has at least one supplier.
 
-*Out of business:* every year, starting 6 months after the first election (week 108), 3 to 5 suppliers close. What is already on the way still arrives. They only come back at the end of the next year, or a new supplier takes their place, with other conditions and no loyalty discount. A product never loses all of its suppliers.
+*Reliability:* suppliers that aren't reliable are cheaper. They ship late more often, and the worst ones up to 5 weeks late instead of 3.
+
+*Price changes:* each supplier can raise, lower or keep the price of each product, 3% to 20% at a time, when its country does it:
+- *Every 3 months:* France and Germany
+- *Every 6 months:* Dubai, Japan, United States and China
+- *Every year:* Mexico
+- *Never:* Canada and Argentina
+
+Each product has a lowest and a highest supplier price, 20% to 35% around the average of the country (more for the products that move more in real life). The order screen shows both, and when the next change can come.
+
+*Out of business:* every year, starting 6 months after the first election (week 5 of year 3), 3 to 5 suppliers close. What is already on the way still arrives. They only come back at the end of the next year, or a new supplier takes their place, with other conditions and no loyalty discount. A product never loses all of its suppliers.
 
 ## Real data
 
 `trade_data.json` is made by `extract_data.py` from real public data, and the game works offline with it:
-- *MDIC Comex Stat:* the price per tonne that each country really sold for in 2025 sets the supplier prices of the products added from it. Ten years of monthly imports set the seasons (example: toys sell best at the end of the year) and how much the prices move
+- *MDIC Comex Stat:* the price per tonne that each country really sold for in 2025 sets the supplier prices of the products added from it. Ten years of monthly imports set the seasons (example: toys sell best at the end of the year) and how far the supplier prices can go
 - *Banco Central (PTAX):* how much the dollar moves every day
 - *World Bank (Brent, CC BY 4.0):* how much the freight rates move
 
 Market prices, demands and tax rates are tuned for the game, they are not real.
 
 ## Order consolidation
+
+Unlocked by a run (see Unlockables). The supply chain analyst also needs it to consolidate.
 
 You can group maritime orders from the same country in a single shipment, to pay less freight (about 25% less with 2 orders, 35% with 3 or more).
 
@@ -436,25 +509,75 @@ EXW, FOB, CPT, CIF, DAP
 
 ## Unlockables
 
-Some countries, products and Keller + Müller start locked. Each one is unlocked by a specific action in the game. What you unlock stays unlocked in the next runs, like in a rogue like, so each new company starts with more options.
+Like in a roguelike, each game is a *run*, and what you do in a run unlocks things for the next ones. Countries, products, suppliers, Omega Trading, Omega's analysts, Keller + Müller and the dollar wallet are cards. Each card has a milestone, and it has to be reached inside one run.
 
-*Examples (to be completed):*
-- *China:* receive 3 shipments
-- *Mexico:* get your first RADAR upgrade
-- *Canada:* get 2 import licenses
-- *Germany:* receive 10 shipments
-- *France:* sell 1,000,000 LC in total
-- *Dubai:* trade USD 300,000 in total
-- *Japan:* receive 20 shipments
-- *United States and Argentina:* open from the start
-- *Eletric motorcycles:* reach the USD 150,000 RADAR tier
-- *Eletronic cigarettes and all the other prohibited products:* get away with a misdeclaration
-- *Food safety test kits:* buy a refrigerated room, which is only available after the first RADAR upgrade
-- *Keller + Müller:* reach week 90 or the USD 1,000,000 RADAR tier, whatever comes first
+- *During the run:* the news says that you reached a milestone. What it unlocks can't be used yet
+- *When the run is over*, for any reason, you get the cards face down, and turn them. They work from the next run on, forever
+- You can end a run whenever you want, and still get its cards
+- *Always open:* the United States and Argentina, GSB and Tradexperts, the regular data analyst, at least one supplier for each product of each country, and 6 products: quad bike tires, car tires, notebooks, beverages, Argentine wine and lentils
+- What is locked doesn't exist in that run: it doesn't count in the market share of the category, and new laws don't talk about it
+
+| Card | Milestone |
+|---|---|
+| **Countries** | |
+| China | Receive 3 shipments |
+| Mexico | Get your first RADAR upgrade |
+| Canada | Get 2 import licenses |
+| Germany | Receive 10 shipments |
+| France | Sell 1,000,000 LC in total |
+| Dubai | Trade USD 300,000 in total |
+| Japan | Receive 20 shipments |
+| **Products** | |
+| Eletric motorcycles | Reach the USD 150,000 RADAR tier |
+| Brake kits | Sell car tires for 10 weeks |
+| Premium brake kits | Sell brake kits for 20 weeks |
+| Solar panels | Sell notebooks for 20 weeks |
+| Bearings (box) | Sell 4 different products |
+| Precision bearings (box) | Sell bearings for 20 weeks |
+| Noodles | Sell beverages for 10 weeks |
+| Frozen fries (box) | Receive 5 orders from Argentina |
+| Dates (5 kg) | Sell lentils for 20 weeks |
+| Fine wine (6 bottles) | Sell Argentine wine for 15 weeks |
+| Tequila (6 bottles) | Sell fine wine for 15 weeks |
+| Toys (box) | Get 3 import licenses |
+| Medicines (box) | Get 4 import licenses |
+| Designer perfume | Have 500,000 LC in cash |
+| Arabian perfume | Sell designer perfume for 15 weeks |
+| Food safety test kits | Buy a refrigerated room (after the first RADAR upgrade) |
+| Cigarettes (carton) | Reach the end of the first elections, in week 31 of year 2 |
+| The grey zone | Get away with a misdeclaration |
+| **Suppliers** | |
+| Ohmbrook Surplus | Receive 5 orders from the United States |
+| Candlewick Biosupply | Sell food safety test kits for 15 weeks |
+| Ten Rivers Factory Group | Receive 10 orders from China |
+| Voltpanda Devices | Receive 20 orders from China |
+| Jade Kettle Foods | Sell noodles for 10 weeks |
+| Brightox Quality Works | Throw away oxidized units instead of selling them |
+| Rust Dragon Salvage | Get raided by the police |
+| Zahnwerk Nordtal | Receive 5 orders from Germany |
+| Golden Dhow General Trading | Receive 5 orders from Dubai |
+| Soindoux Génériques | Sell medicines for 15 weeks |
+| Caves du Coteau Vert | Receive 5 orders from France |
+| Rivesaline Parfums | Receive 10 orders from France |
+| Northfork Pulses | Receive 5 orders from Canada |
+| Tres Comales Export | Receive 5 orders from Mexico |
+| Bodegas Cuatro Vientos | Receive 10 orders from Argentina |
+| **Services** | |
+| Dollar wallet | Trade USD 50,000 in total |
+| Omega Trading | Sell 3,000,000 LC in total |
+| Consolidated shipments | Have 4 shipments on the way at the same time |
+| Omega's analysts | Work with Omega Trading for 26 weeks |
+| Keller + Müller | Reach week 39 of year 2, or the USD 1,000,000 RADAR tier |
+
+The grey zone opens all the prohibited products at once.
+
+*Legal for some weeks:* after you unlock the prohibited products, in every election period the current president allows from 1 to 4 of them, to get votes. The ban is back 2 months (8 weeks) after the elections. Meanwhile they are normal products: any forwarder brings them, with honest documents, and the police doesn't count them. What is still on the way when the ban comes back is prohibited again, and seized if it was declared as what it is. What you sell from that week on counts for the police, but what you sold before doesn't. The supply chain analyst never orders them.
+
+*Saving:* the run is saved after every move, and goes on from there when the game is opened again. There is only one save, so nothing can be undone.
 
 ## End game
 
-1. *Market share:* the game enters its last phase when you have at least 45% of market share in the distribution of one kind of product and sold at least 60,000,000 LC in the last year. Both are needed: no company will buy you with only one of them. You need a data analyst for this phase to start, because without one your market share stays below 45%.
+1. *Market share:* the game enters its last phase when you have at least 45% of market share in one category of products and sold at least 60,000,000 LC in the last year. Both are needed: no company will buy you with only one of them. You need a data analyst for this phase to start, because without one your market share stays below 45%.
 2. *Offer:* a multinational offers to buy your company to use it for distribution. If you accept, the game ends.
 3. *Dumping:* if you refuse, they sell the same product below cost to harm your operation. Your sales and margins fall and you start losing money.
 4. *Lower offers:* they come back with new offers, each one lower than the last, to buy you out of your loss. The fourth offer is the last one: if you refuse it, the company closes and you get nothing.

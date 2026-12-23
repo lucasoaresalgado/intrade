@@ -7,6 +7,7 @@ import random
 import statistics
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from milestones import UNLOCKS
 from suppliers import NEW_NAMES, SUPPLIERS
 
 TRADE = json.loads(Path(__file__).with_name("trade_data.json").read_text())      # made by extract_data.py
@@ -23,7 +24,6 @@ OVERHEAD = 5_000             # LC per month
 ANALYST_SALARY = 4_000       # LC per month
 OMEGA_ANALYST_SALARY = 8_000 # LC per month, replaces the regular analyst
 SUPPLY_SALARY = 6_000        # LC per month, Omega's supply chain analyst
-KM_WEEK, KM_RADAR = 90, 1_000_000        # Keller + Müller show up at whichever comes first
 GROUP_FREIGHT = {1: 1, 2: .75, 3: .65}   # freight of a consolidated shipment, by number of orders (3 = 3 or more)
 GROUP_MAX, GROUP_WEEKS = 5, 2            # orders in a group, weeks until everything should be in the warehouse
 WAREHOUSE_RISK = {"china": .7, "canada": .7, "japan": .7, "mexico": 1.4, "germany": 1.4, "france": 1.4}  # others 1
@@ -45,8 +45,30 @@ WIN_SHARE = 0.45
 WIN_SALES = 60_000_000       # LC sold in the last 52 weeks
 MAX_OFFERS = 4               # refusing the last one closes the company
 RETIREMENT = 520             # weeks
+PRICE_REVIEW = {"us": 26, "china": 26, "dubai": 26, "japan": 26, "germany": 13, "france": 13, "mexico": 52}     # weeks. The others never change
+PRICE_SPREAD = (.20, .35)    # how far from the average of the country a supplier price can go. The products that move more in real life get more
+MISSING = (.25, .45)         # part of the suppliers that aren't in the market when a run starts
+NEW_BATCH, BATCH_CHANCE, BATCH_SIZE = 13, .7, 3      # weeks between the batches of new suppliers, chance of each, most suppliers in one
+UNRELIABLE = .15             # chance of delay from which a supplier can be up to 5 weeks late, not 3
+PRICING = {                  # selling price compared to the usual one: where it starts to make the product harder to sell, and where nobody buys
+    "partner": (1.0, 2.0), "intersales": (1.5, 2.5), "manager": (2.0, 3.0)}
 NEW_REACH = .08              # customer base of a product you just started selling
 NO_ANALYST_CAP = 0.44
+KM_ANALYST_SALARY = 12_000   # LC per month, Keller + Müller's data analyst
+STUDY_EVERY, STUDY_SIZE = 52, 2      # weeks between market studies, products in each one
+CATEGORIES = {               # the market share that counts is the one of a category
+    "vehicles": "Vehicles and parts", "tech": "Electronics and energy", "industry": "Industrial supplies", "food": "Food",
+    "drinks": "Drinks", "health": "Health and beauty", "leisure": "Leisure and convenience",
+}
+PLACES = {                   # product: main category, secondary one. The weights change every game and the player is never told
+    "quad": ("vehicles", "leisure"), "car": ("vehicles", None), "emoto": ("vehicles", "tech"), "brake": ("vehicles", None),
+    "ceramic": ("vehicles", "industry"), "notebook": ("tech", None), "solar": ("tech", "industry"), "bearing": ("industry", "vehicles"),
+    "precision": ("industry", "tech"), "noodle": ("food", "leisure"), "lentil": ("food", None), "fries": ("food", None),
+    "dates": ("food", "health"), "drink": ("drinks", "leisure"), "wine": ("drinks", None), "finewine": ("drinks", None),
+    "tequila": ("drinks", "leisure"), "kit": ("health", "food"), "medicine": ("health", None), "perfume": ("health", None),
+    "oud": ("health", "leisure"), "toy": ("leisure", None), "cigarette": ("leisure", None),
+}
+MAIN_WEIGHT, SECOND_WEIGHT = (1, 6), (.2, .5)        # the secondary is a part of the main one
 SHARE_WINDOW = 8             # weeks used to measure market share
 COMPETITORS = 2.2            # strength of the competition
 RADAR = [50_000, 150_000, 400_000, 1_000_000, 2_500_000, None]      # USD per 26 weeks
@@ -75,6 +97,7 @@ PLANT_PRICE = .85            # compared to the cheapest way of importing the sam
 PLANT_DROP = .10             # of your sales, lost every week
 PLANT_SCRAP = .10            # what the leftover stock is worth when nobody buys from you, compared to the factory price
 CREDIT_AFTER = 15            # shipments delivered by a monthly forwarder before they offer to bill every 2 months
+LEGAL_COUNT, LEGAL_AFTER = (1, 4), 8      # prohibited products a president allows in the elections, weeks they stay legal after them
 SMUGGLER_SHARE = .20         # your market shares of the prohibited products, added up, that bother a competitor
 SMUGGLER_RISK = .03          # weekly chance of being reported, for each week above that
 RAID_SHARES = (.30, .45, .50)            # added shares that always bring the police: 1st time, 2nd time, and to arrest you
@@ -88,6 +111,17 @@ CLIENT_NEWS = 2              # weeks to tell them about a problem
 CLIENT_PATIENCE, CLIENT_MEMORY = 2, 26   # problems, in how many weeks
 CLIENT_MARKET = .14          # forwarder margin the clients consider normal: they pay the market price of the airfreight
 CLIENT_RISK = (.01, .04)     # chances: lost, robbed
+BIG = {                      # the big customer of each product. Every name is invented
+    "quad": "Trilha Brava Quads", "car": "Jatobá Pneus", "notebook": "Lumiko Eletro", "emoto": "Zunido Entregas", "cigarette": "Tabacaria Brasa Velha",
+    "kit": "Frigorífico Três Cutelos", "drink": "Supermercados Girassol Azul", "noodle": "Restaurantes Panela Torta", "wine": "Mercados Vila Caiçara",
+    "finewine": "Hotéis Solar do Araçá", "perfume": "Cosméticos Flor de Nácar", "oud": "Magazine Pavão Dourado", "solar": "Energia Vento Norte",
+    "bearing": "Máquinas Ferrabraz", "precision": "Oficina Asa Firme", "toy": "Brinquedos Pião Maluco", "brake": "Oficinas Mão na Roda",
+    "ceramic": "Garagem Relâmpago Rubro", "tequila": "Bares Coruja Boêmia", "lentil": "Empório Grão de Ouro", "fries": "Burgers Topete",
+    "medicine": "Farmácias Boa Folha", "dates": "Empório Raiz Viva"}
+BUYERS = {                   # the multinational of each category, that wants to buy your company
+    "vehicles": "Titanwerke Mobility", "tech": "Hexavolt Global", "industry": "Ironmarch Industries", "food": "Colossal Harvest Foods",
+    "drinks": "Grand Meridian Beverages", "health": "Vitalume Group", "leisure": "Merrimount Holdings"}
+GOODBYE = 8                  # weeks that a big customer who left stays in the contracts
 CLIENTS = (                  # name, cargo, country, USD of airfreight, weeks between shipments
     ("Hospital Santa Aurora", "surgical implants", "germany", 5_500, 4),
     ("Trigal Dourado Seeds", "seed samples", "argentina", 3_500, 3),
@@ -139,12 +173,32 @@ COURIER_ODDS = .2            # inspection odds compared to a normal shipment
 OXIDATION = .08              # chance per maritime shipment of eletronics
 TRUST_LOSS = .93             # weekly, forever, after selling oxidized units
 
+WAREHOUSES = (               # name, cubic meters, LC to move into it. You start in the first one
+    ("Garage", 60, 0), ("Small warehouse", 250, 60_000), ("Big warehouse", 1_000, 250_000), ("Distribution center", 4_000, 900_000))
+KM_SPACE, KM_RENT = 1_500, 1_500         # Keller + Müller's warehouse, for their clients: cubic meters, LC per month
+PORT_FEE = .02               # of what the goods cost, for each week waiting at the port for space
+VOLUME = {                   # cubic meters of each unit, packed
+    "quad": .06, "car": .08, "notebook": .012, "emoto": 1.2, "kit": .01, "drink": .015, "noodle": .003, "wine": .012, "finewine": .012,
+    "tequila": .012, "perfume": .0008, "oud": .0008, "solar": .06, "bearing": .008, "precision": .008, "toy": .05, "brake": .008, "ceramic": .008,
+    "lentil": .035, "fries": .02, "medicine": .0009, "dates": .008, "cigarette": .0015,
+    "ecig": .0002, "pouch": .00007, "motor": .5, "expired": .0006, "pesticide": .03, "hair": .0002}
+DIFFICULTY = {"easy": 0, "medium": .25, "hard": .45}     # how much less a product sells when nobody knows how to sell it
+SELLING = {                  # the others are easy. The prohibited ones sell alone, whoever sells them
+    "car": "medium", "notebook": "medium", "toy": "medium", "wine": "medium", "fries": "medium", "bearing": "medium", "perfume": "medium",
+    "dates": "medium", "emoto": "hard", "kit": "hard", "solar": "hard", "precision": "hard", "ceramic": "hard", "finewine": "hard",
+    "tequila": "hard", "oud": "hard"}
+FAME, FAME_SHARE = .25, .4   # with this share of a product everybody knows you: that much more selling power, and it isn't difficult anymore
+AGENCY_HELP, FULL_TEAM = .5, 5           # part of the difficulty that Intersales or a manager alone takes away, salesmen that take away the rest
+
 COUNTRIES = {"us": "United States", "china": "China", "argentina": "Argentina", "mexico": "Mexico",
              "germany": "Germany", "france": "France", "canada": "Canada", "dubai": "Dubai", "japan": "Japan"}
 SEA_WEEKS = {"us": 4, "china": 6, "argentina": 3, "mexico": 3, "germany": 4, "france": 4, "canada": 4,
              "dubai": 5, "japan": 7}
 MERCOSUR = {"argentina"}     # no import duty
 LOYALTY, LOYALTY_MAX = .01, .05          # discount for every 3 orders delivered by the same supplier
+SEASON_SWING = .35           # every legal product goes at least this much above or below its average in some month
+SEASON_WEEKS = 26            # weeks selling a product until you know its seasons
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 SEASON_LEAD = 2              # months between the peak of the imports and the peak of the sales
 
 
@@ -168,13 +222,24 @@ class Product:
     easy: bool = False       # sells without building a customer base
     shelf: int = 0           # weeks from the order to the limit date, 0 = doesn't expire
     season: tuple = ()       # demand of each month compared to the average, January first
-    swing: float = 0         # how much the supplier prices move every week
+    swing: float = 0         # how much the real import prices move
 
 
 def real_fob(data, kg, *countries):
     """USD per unit, from what the country really paid per tonne."""
     price = TRADE["products"][data]["usd_per_tonne"]
     return {c: round(price[c] * kg / 1000, 2) for c in countries}
+
+
+def strong(season):
+    """The seasons of the game are stronger than the real ones, and change little by little from one month to the next."""
+    if not season:
+        return season
+    soft = [(season[m - 1] + 2 * season[m] + season[(m + 1) % 12]) / 4 for m in range(12)]
+    mean = sum(soft) / 12
+    swing = max(abs(x - mean) for x in soft)
+    more = max(1.8, (SEASON_SWING + .6 * swing) / swing)
+    return tuple(round(max(.3, 1 + (x / mean - 1) * more), 3) for x in soft)
 
 
 def add_real_data(products):
@@ -184,6 +249,7 @@ def add_real_data(products):
         if data:
             p.season = tuple(data["season"][(m - SEASON_LEAD) % 12] for m in range(12))
             p.swing = min(data["price_swing"], .10) * .3
+        p.season = strong(p.season)
     return products
 
 
@@ -214,7 +280,8 @@ def catalog():
                         prohibited=True, fake=(.18, .10), fake_name="shampoo", easy=True),
         # legal, but the taxes are huge
         "cigarette": Product("Cigarettes (carton)", {"us": 14, "canada": 15, "china": 9}, .5, 290, 1700, .20, .60, license=True,
-                             fake=(.16, .30), fake_name="herbal tea", agency="ANVISA", big="A tobacco shop chain", season=(1,) * 12),
+                             fake=(.16, .30), fake_name="herbal tea", agency="ANVISA", big="A tobacco shop chain",
+                             season=(1.08, 1.05, .98, .94, .93, .95, 1, .98, .94, .97, 1.03, 1.15)),
         "kit": Product("Food safety test kits", {"us": 60, "china": 40, "japan": 97}, 2, 1000, 1250, .02, 0, license=True,
                        fake=(0, 0), fake_name="lab plastics", big="A big meat company", agency="MAPA", cold=True),
         "drink": Product("Beverages", {"us": 4, "china": 3, "argentina": 4.2, "germany": 2.8}, .6, 85, 6000, .20, .15, license=True,
@@ -286,19 +353,8 @@ UNDERVALUE_YELLOW = .10      # suspicious prices attract the auditor
 CATCH_YELLOW = {"code": .5, "value": .8, "disguise": .5, "quantity": .1}
 CATCH_RED = {"code": .95, "value": .9, "disguise": .95, "quantity": .95}
 
-UNLOCKS = {
-    "china": "Receive 3 shipments",
-    "mexico": "Get your first RADAR upgrade",
-    "canada": "Get 2 import licenses",
-    "germany": "Receive 10 shipments",
-    "france": "Sell 1,000,000 LC in total",
-    "dubai": "Trade USD 300,000 in total",
-    "japan": "Receive 20 shipments",
-    "emoto": "Reach the USD 150,000 RADAR tier",
-    "ecig": "Get away with a misdeclaration (also opens the other prohibited products)",
-    "kit": "Buy a refrigerated room (after the first RADAR upgrade)",
-    "km": f"Reach week {KM_WEEK} or the USD {KM_RADAR:,} RADAR tier",
-}
+def listed(names):
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 class Refused(Exception):
@@ -365,6 +421,8 @@ class Stock:
     market: list = field(default_factory=list)
     history: list = field(default_factory=list)      # (units, LC), only weeks that started with stock
     batches: list = field(default_factory=list)      # [limit week, qty], perishables only
+    weeks_sold: int = 0      # weeks with sales, to learn the seasons
+    records: list = field(default_factory=list)      # last year: (week, units, LC, market units, stock left, LC of cost)
 
 
 @dataclass
@@ -396,6 +454,7 @@ class Client:
     leaves: int = 0          # week of the next shipment
     problems: list = field(default_factory=list)     # weeks
     lost: bool = False
+    paid: int = -99          # week of the last shipment that arrived
 
 
 @dataclass(eq=False)
@@ -418,20 +477,37 @@ class Game:
     def __init__(self, seed=None, unlocked=()):
         self.rng = random.Random(seed)
         self.products = catalog()
+        secret = random.Random(self.rng.getrandbits(32) if seed is None else f"weights {seed}")      # apart, not to change the rest of the game
+        self.weights = {k: {} for k in CATEGORIES}       # category: {product: weight}
+        for key, (main, second) in PLACES.items():
+            weight = self.weights[main][key] = secret.uniform(*MAIN_WEIGHT)
+            if second:
+                self.weights[second][key] = weight * secret.uniform(*SECOND_WEIGHT)
+        self.studied = []            # products whose weights you know
+        self.next_study = 0          # week
         self.week = 0
         self.cash = float(START_CASH)
         self.usd = USD_START
         self.usd_history = [USD_START]   # one per week
         self.dollars, self.dollar_cost = 0.0, 0.0        # USD in the wallet, and LC paid for each one
-        self.unlocked = set(unlocked)
+        self.pay_with_dollars = True     # False: the wallet is kept, and everything is paid in LC
+        self.unlocked = set(unlocked)    # by the runs before this one
+        self.earned = []                 # milestones of this run: they are unlocked for the next ones
+        self.feats = set()               # what some milestones need to remember
+        self.omega_weeks = 0             # working with Omega Trading
+        self.grey_zone = tuple(k for k, p in self.products.items() if p.prohibited)      # even while a president allows some
+        self.legal_until = {}            # prohibited product: week the ban is back
+        self.banned = {}                 # prohibited product: week the ban came back
         self.forwarder = "gsb"
         self.gsb_margin = FORWARDERS["gsb"]["margin"]
         self.contract_until = 0          # week you can leave a monthly forwarder
         self.invoice = []                # [shipment, LC] advanced by a monthly forwarder
         self.rates = {c: 1.0 for c in COUNTRIES}     # freight market, by country
-        self.index = {k: 1.0 for k in self.products}         # supplier prices, 1 = normal
+        self.prices = {}                 # (supplier, product): price compared to the average of the country, when it changed
+        self.moves = {}                  # (supplier, product): the last change
         self.delivered_by = {}           # supplier: orders delivered
         self.roster = dict(SUPPLIERS)    # changes along the game
+        self.missing = set()             # suppliers that aren't in the market yet
         self.closed = {}                 # supplier: week it comes back or is replaced, None = never
         self.names = {c: list(names) for c, names in NEW_NAMES.items()}
         self.guess = self.rng.uniform(.5, 1.5)   # error of the monthly forwarder estimates
@@ -442,6 +518,7 @@ class Game:
         self.partner_revenge = None      # (week, product)
         self.analyst = False
         self.omega_analyst = False       # the analyst is Omega's, with a better dashboard
+        self.km_analyst = False          # the analyst is Keller + Müller's
         self.supply_analyst = False
         self.stress = 0.0                # of the supply chain analyst, 0 to 1
         self.auto_weeks = 0              # weeks this analyst did your orders
@@ -474,11 +551,17 @@ class Game:
         self.accounts = {}               # product: big customer under contract
         self.proposals = {}              # product: big customer waiting for an answer
         self.away = {}                   # product: week a new big customer may come
+        self.noticed = set()             # products that the analyst already said your partner can't sell
         self.oxidized = []               # units waiting for the player's decision
+        self.warehouse = 0               # tier
+        self.km_space = False            # renting Keller + Müller's
+        self.port = []                   # what doesn't fit: dict(key, qty, cost of each, limit week)
         self.room = False
         self.broken = None               # week the refrigerated room broke
         self.repair_due = None
         self.offer = None
+        self.buyer = None                # who wants the company
+        self.goodbyes = []               # big customers who left: dict(key, name, week, reason)
         self.offers_made = 0
         self.dumping = 1.0
         self.takeover = False
@@ -494,23 +577,43 @@ class Game:
         self.over = None                 # None, "sold", "bankrupt", "closed", "arrested" or "retired"
         self.score = 0
         self.log = []
+        self.scatter()
 
     # ---- helpers
+    def when(self, week):
+        """Weeks go from 1 to 52 every year. The year is only said when it isn't this one."""
+        week = int(week)
+        return f"week {week % 52 + 1}" + (f" of year {week // 52 + 1}" if week // 52 != self.week // 52 else "")
+
     def say(self, text):
         self.log.append(text)
 
     def available(self, key):
-        if key in self.products and self.products[key].prohibited:
+        if key in self.grey_zone:
             key = "ecig"             # one opens them all
+        key = key.rstrip("*")        # who took the place of a supplier
         return key not in UNLOCKS or key in self.unlocked
 
-    def unlock(self, key):
-        if not self.available(key):
-            self.unlocked.add(key)
-            self.say(f"UNLOCKED: {self.title(key)}!")
+    def earn(self):
+        """Milestones of this run. What they unlock only comes in the next one."""
+        for key, m in UNLOCKS.items():
+            if key not in self.unlocked and key not in self.earned and m.now(self) >= m.goal:
+                self.earned.append(key)
+                self.say(f"MILESTONE: {m.how}. You get a new card when this run is over.")
+
+    def give_up(self):
+        if self.over:
+            raise Refused("The game is over.")
+        self.earn()
+        self.offer = None
+        self.over = "quit"
 
     def title(self, key):
-        return COUNTRIES.get(key) or (FORWARDERS[key]["name"] if key in FORWARDERS else self.products[key].name)
+        """Name of something that can be unlocked."""
+        names = {**COUNTRIES, "wallet": "Dollar wallet", "consolidation": "Consolidated shipments", "omega_analysts": "Omega's analysts", "ecig": "The grey zone"}
+        if key in names:
+            return names[key]
+        return FORWARDERS[key]["name"] if key in FORWARDERS else (SUPPLIERS if key in SUPPLIERS else self.products)[key].name
 
     def licensed(self, key):
         return key in self.licenses and key not in self.suspended
@@ -528,8 +631,106 @@ class Game:
             return dict(power=1.25, grow=1.05, lose=.985, top=1.6, firm=2.5, accounts=.6)
         q, n = self.quality(), self.salesmen
         return dict(power=(.6 + .4 * q) * (.5 + 1.6 * n / (n + 4)), grow=1.01 + .05 * q,
-                    lose=.93 + .06 * q, top=1.1 + .6 * q, firm=3.2 - .9 * q,
+                    lose=.93 + .06 * q, top=1.1 + .6 * q, firm=2.2 - .7 * q,
                     accounts=.05 + .95 * q)
+
+    def difficulty(self, key):
+        """Part of the sales you lose because the product is hard to sell. Intersales takes half of it away, a manager with a team all.
+        Your partner can't sell the hard ones at all. The bigger your share, the less difficult it is. A high price adds to it."""
+        if self.cant_sell(key):
+            return 1
+        return 1 - (1 - self.product_difficulty(key)) * (1 - self.overpriced(key))
+
+    def overpriced(self, key):
+        """Difficulty added by your price, from 0 to 1 = nobody buys. How far you can go depends on who sells."""
+        start, stop = PRICING[self.team]
+        return min(1, max(0, (self.stock[key].price / self.products[key].price - start) / (stop - start)))
+
+    def product_difficulty(self, key):
+        if self.products[key].easy:
+            return 0
+        help = {"partner": 0, "intersales": AGENCY_HELP}.get(self.team)
+        if help is None:
+            help = AGENCY_HELP + (1 - AGENCY_HELP) * min(1, self.salesmen / FULL_TEAM)
+        return DIFFICULTY[SELLING.get(key, "easy")] * (1 - help) * (1 - self.fame(key))
+
+    def cant_sell(self, key):
+        """It stays in the warehouse until you hire somebody who knows how to sell it."""
+        return self.team == "partner" and SELLING.get(key) == "hard"
+
+    def fame(self, key):
+        """How well known your product is, from 0 to 1. The prohibited ones have no brand."""
+        return 0 if self.products[key].easy else min(1, self.share(key) / FAME_SHARE)
+
+    def appeal(self, key):
+        """What the product itself does to your selling power: its difficulty, and how well known it is."""
+        return (1 - self.difficulty(key)) * (1 + FAME * self.fame(key))
+
+    # ---- space, in cubic meters
+    def capacity(self):
+        return WAREHOUSES[self.warehouse][1] + (KM_SPACE if self.km_space else 0)
+
+    def stored(self):
+        return sum(s.qty * VOLUME[k] for k, s in self.stock.items())
+
+    def waiting(self):
+        """What will need space: at the port and on the way."""
+        return sum(x["qty"] * VOLUME[x["key"]] for x in self.port) + sum(s.qty * VOLUME[s.product] for s in self.shipments)
+
+    def fits(self, key):
+        """Units that fit now. Your warehouse goes first, and then Keller + Müller's."""
+        return max(0, int((self.capacity() - self.stored()) / VOLUME[key] + 1e-6))
+
+    def store(self, key, qty, unit, expires=0):
+        """Returns how many units had no space and wait at the port."""
+        st, now = self.stock[key], min(qty, self.fits(key))
+        if now:
+            st.cost = (st.cost * st.qty + now * unit) / (st.qty + now)
+            st.qty += now
+            if expires:
+                st.batches = sorted(st.batches + [[expires, now]])
+        if qty > now:
+            self.port.append(dict(key=key, qty=qty - now, unit=unit, expires=expires))
+        return qty - now
+
+    def move_in(self):
+        """What waits at the port comes in as you sell. The rest pays for another week there."""
+        lots, self.port, fee = self.port, [], 0
+        for x in lots:
+            self.store(**x)
+        for x in self.port:
+            fee += x["qty"] * x["unit"] * PORT_FEE
+        self.cash -= fee
+        if lots and not self.port:
+            self.say("Everything that waited at the port is in the warehouse now.")
+
+    def buy_warehouse(self):
+        if self.warehouse == len(WAREHOUSES) - 1:
+            raise Refused("You already have the biggest warehouse.")
+        self.spend(WAREHOUSES[self.warehouse + 1][2])
+        self.warehouse += 1
+        self.move_in_now()
+
+    def rent_km_space(self):
+        if self.forwarder != "km":
+            raise Refused("Only for Keller + Müller's clients.")
+        if self.km_space:
+            raise Refused("You already rent their warehouse.")
+        self.spend(KM_RENT)
+        self.km_space = True
+        self.move_in_now()
+
+    def move_in_now(self):
+        lots, self.port = self.port, []
+        for x in lots:
+            self.store(**x)
+
+    def leave_km_space(self):
+        if not self.km_space:
+            raise Refused("You don't rent their warehouse.")
+        if self.stored() > WAREHOUSES[self.warehouse][1]:
+            raise Refused("There are still products of yours in Keller + Müller's warehouse. Sell them or buy more space first.")
+        self.km_space = False
 
     def sales_cost(self):
         return {"partner": self.partner_cost, "intersales": INTERSALES_COST,
@@ -616,8 +817,92 @@ class Game:
         months = self.products[key].season
         return months[(self.week if week is None else week) % 52 * 12 // 52] if months else 1
 
+    def knows_season(self, key):
+        """You learn when a product sells best by selling it."""
+        return self.stock[key].weeks_sold >= SEASON_WEEKS
+
+    def best_months(self, key):
+        """Names of the months that sell clearly more than the average. Empty if there are none."""
+        return [MONTHS[m] for m, x in enumerate(self.products[key].season) if x > 1.15]
+
+    def learn_season(self, key):
+        best = self.best_months(key)
+        self.say(f"SEASONS UNLOCKED: after {SEASON_WEEKS} weeks selling {self.products[key].name}, you know "
+                 + (f"it sells best in {listed(best)}." if best else "it sells about the same all year."))
+
     def suppliers(self, country, key):
-        return [k for k, s in self.roster.items() if s.country == country and key in s.sells and k not in self.closed]
+        return [k for k, s in self.roster.items() if s.country == country and key in s.sells and self.trading(k)]
+
+    def trading(self, supplier):
+        return supplier not in self.closed and supplier not in self.missing and self.available(supplier)
+
+    def pool(self):
+        """Every supplier that you could have in this run, in the market or not."""
+        return [k for k, s in self.roster.items() if self.available(k) and self.available(s.country) and self.closed.get(k, 0) is not None
+                and any(self.available(x) for x in s.sells)]
+
+    def needed(self, supplier, among):
+        """Nobody else sells one of its products, or it's the last one of its country."""
+        rest = [self.roster[k] for k in among if k != supplier]
+        s = self.roster[supplier]
+        return not any(x.country == s.country for x in rest) or not {x for x in s.sells if self.available(x)} <= {x for r in rest for x in r.sells}
+
+    def scatter(self, keep=()):
+        """Which suppliers this run starts without. Every product and every country keeps at least one."""
+        there = self.pool()
+        wanted = max(1, round(len(there) * self.rng.uniform(*MISSING)))
+        for k in self.rng.sample(there, len(there)):
+            if len(self.missing) < wanted and k not in keep and k not in self.closed and not self.needed(k, there):
+                self.missing.add(k)
+                there.remove(k)
+
+    def newcomers(self):
+        """Every 3 months some of the missing suppliers may arrive, but never all of them."""
+        if self.week % NEW_BATCH:
+            return
+        pool = self.pool()
+        waiting = [k for k in pool if k in self.missing]
+        most = min(BATCH_SIZE, len(waiting) - max(1, round(.1 * len(pool))))
+        if most < 1 or self.rng.random() > BATCH_CHANCE:
+            return
+        new = self.rng.sample(waiting, self.rng.randint(1, most))
+        self.missing -= set(new)
+        self.say("NEW SUPPLIERS in the market: " + listed([f"{self.roster[k].name} ({COUNTRIES[self.roster[k].country]})" for k in new]) + ".")
+
+    def price_range(self, key):
+        """Lowest and highest supplier price of a product, compared to the average of the country."""
+        spread = min(PRICE_SPREAD[1], PRICE_SPREAD[0] + 5 * self.products[key].swing)
+        return 1 - spread, 1 + spread
+
+    def level(self, supplier, key):
+        """Price of a supplier compared to the average of the country."""
+        return self.prices.get((supplier, key), self.roster[supplier].price)
+
+    def next_review(self, country):
+        every = PRICE_REVIEW.get(country)
+        return self.week - self.week % every + every if every else None
+
+    def reprice(self):
+        """Each country has its own time to change prices. They can rise, fall or stay, and tend to come back to normal."""
+        news = []                    # only about what you trade, first the suppliers you know
+        for k, s in self.roster.items():
+            every = PRICE_REVIEW.get(s.country)
+            if not every or self.week % every:
+                continue
+            for key in s.sells:
+                low, high = self.price_range(key)
+                now = self.level(k, key)
+                pull = min(max((s.price - now) * 2, -.25), .25)
+                roll, move = self.rng.random(), self.rng.uniform(.03, .03 + high / 2 - .5)
+                change = move if roll < .4 + pull else -move if roll > .6 + pull else 0
+                new = min(max(now * (1 + change), low), high)
+                self.prices[k, key], self.moves[k, key] = new, new / now - 1
+                st = self.stock[key]
+                if self.trading(k) and self.available(s.country) and round(new / now - 1, 2) and (st.qty or st.weeks_sold or any(x.product == key for x in self.shipments)):
+                    news.append((bool(self.delivered_by.get(k)), abs(new / now - 1), f"{self.products[key].name} from {s.name} {new / now - 1:+.0%}"))
+        if news:
+            news.sort(key=lambda x: x[:2], reverse=True)
+            self.say("SUPPLIER PRICES CHANGED: " + ", ".join(x[2] for x in news[:4]) + (f", and {len(news) - 4} more changes" if len(news) > 4 else "") + ".")
 
     def regular_supplier(self, country, key):
         """The most average one, used when you don't choose."""
@@ -632,13 +917,42 @@ class Game:
     def fob(self, country, key, supplier=None):
         """USD per unit this week."""
         supplier = supplier or self.regular_supplier(country, key)
-        return (self.products[key].fob[country] * self.index[key] * self.roster[supplier].price
+        return (self.products[key].fob[country] * self.level(supplier, key)
                 * (1 - self.loyalty(supplier)) * (TENSE_PRICE if self.tense(country) else 1))
 
     def share(self, key):
         s = self.stock[key]
         total = sum(s.market)
         return sum(s.sold) / total if total else 0.0
+
+    def category_share(self, category):
+        """The average of your shares of its products. The heavy ones count more. The locked ones don't exist in this run."""
+        weights = self.weighed(category)
+        return sum(self.share(k) * w for k, w in weights.items()) / sum(weights.values()) if weights else 0.0
+
+    def weighed(self, category):
+        return {k: w for k, w in self.weights[category].items() if self.available(k)}
+
+    def weight(self, key):
+        """How much a product counts in its categories: [(category, part of it)], the main one first."""
+        return [(c, self.weights[c][key] / sum(self.weighed(c).values())) for c in PLACES[key] if c]
+
+    def study(self):
+        """Once a year, the supply chain analyst or Keller + Müller's data analyst finds out how much 2 products weigh."""
+        if self.week < self.next_study or not (self.present() or self.km_analyst):
+            return
+        left = [k for k in PLACES if k not in self.studied and self.available(k)]
+        self.rng.shuffle(left)
+        left.sort(key=lambda k: not any(self.stock[k].sold))      # what you sell comes first
+        found = left[:STUDY_SIZE]
+        if not found:
+            return
+        self.next_study = self.week + STUDY_EVERY
+        self.studied += found
+        who = "Keller + Müller's data analyst" if self.km_analyst else "your supply chain analyst"
+        self.say(f"MARKET STUDY by {who}: " + ". ".join(f"{self.products[k].name} weigh " + " and ".join(
+            f"{part:.0%} of {CATEGORIES[c]}" + (" (main category)" if i == 0 else " (secondary)") for i, (c, part) in enumerate(self.weight(k)))
+            for k in found) + ".")
 
     def taxes(self, key, goods, freight, mode, trick="none", country=None):
         """Import taxes in LC for what is declared (USD values)."""
@@ -717,7 +1031,7 @@ class Game:
             raise Refused("A prohibited product must be disguised, or declared as what it is.")
         supplier = supplier or self.regular_supplier(country, key)
         if supplier not in self.suppliers(country, key):
-            raise Refused(f"{self.roster[supplier].name} " + ("is out of business." if supplier in self.closed
+            raise Refused(f"{self.roster[supplier].name} " + ("is out of business." if supplier in self.closed else "isn't in the market yet." if supplier in self.missing
                                                               else "doesn't sell that."))
         q = self.quote(country, key, qty, mode, term, insured, trick, supplier)
         if q["goods"] < self.roster[supplier].minimum:
@@ -735,8 +1049,9 @@ class Game:
         if declared > self.radar_left() and not courier:
             raise Refused(f"Over your RADAR limit (USD {self.radar_left():,.0f} left).")
         deposit = q["goods"] * self.roster[supplier].deposit
-        if max(0, deposit - self.dollars) * self.usd > self.cash:
-            raise Refused("Not enough cash for the deposit.")
+        if max(0, deposit - self.spendable()) * self.usd > self.cash:
+            kept = self.dollars >= 1 and not self.pay_with_dollars
+            raise Refused("Not enough cash for the deposit." + (" You chose to keep your dollars and pay in LC." if kept else ""))
         formal = courier and q["goods"] >= self.courier_left()
         if not courier:
             self.usage.append((self.week, declared))
@@ -756,6 +1071,7 @@ class Game:
     def consolidate(self, orders):
         """Several orders, from the same country and by sea, in one shipment.
         orders: dicts with the arguments of order(), without mode and term."""
+        self.check_unlocked("consolidation")
         if not 2 <= len(orders) <= GROUP_MAX:
             raise Refused(f"Consolidate from 2 to {GROUP_MAX} orders.")
         if len({o["country"] for o in orders}) > 1:
@@ -837,7 +1153,7 @@ class Game:
             self.groups.remove(group)
             for s in group.shipments:
                 s.state, s.arrives = "transit", self.week + SEA_WEEKS[group.country]
-            self.say(f"Consolidation #{group.id} left {COUNTRIES[group.country]}, expected on week {s.arrives}.")
+            self.say(f"Consolidation #{group.id} left {COUNTRIES[group.country]}, expected on {self.when(s.arrives)}.")
 
     def set_price(self, key, price):
         if price <= 0:
@@ -847,7 +1163,7 @@ class Game:
     def request_license(self, key):
         if key in self.licenses or key in self.pending_licenses:
             raise Refused("You already have or requested it.")
-        if self.products[key].prohibited:
+        if key in self.grey_zone:
             raise Refused("There is no license for a prohibited product.")
         self.spend(LICENSE_FEE)
         self.pending_licenses[key] = self.week + LICENSE_WEEKS
@@ -861,10 +1177,10 @@ class Game:
         if self.traded < traded:
             raise Refused(f"You need USD {traded:,} traded in total (you have {self.traded:,.0f}).")
         self.radar += 1
-        self.unlock("emoto")
-        self.unlock("mexico")
-        if RADAR[self.radar] is None or RADAR[self.radar] >= KM_RADAR:
-            self.unlock("km")
+
+    def check_unlocked(self, key):
+        if not self.available(key):
+            raise Refused(f"Still locked. In one run: {UNLOCKS[key].how}.")
 
     def hire_analyst(self):
         if self.analyst:
@@ -877,16 +1193,26 @@ class Game:
             raise Refused("Only for Omega Trading's clients.")
         if self.omega_analyst:
             raise Refused("You already have Omega's data analyst.")
+        self.check_unlocked("omega_analysts")
         self.spend(OMEGA_ANALYST_SALARY)
         self.analyst = self.omega_analyst = True
+
+    def hire_km_analyst(self):
+        if self.forwarder != "km":
+            raise Refused("Only for Keller + Müller's clients.")
+        if self.km_analyst:
+            raise Refused("You already have Keller + Müller's data analyst.")
+        self.spend(KM_ANALYST_SALARY)
+        self.analyst = self.km_analyst = True
 
     def hire_supply_analyst(self):
         if self.forwarder != "omega":
             raise Refused("Only for Omega Trading's clients.")
         if self.supply_analyst:
             raise Refused("You already have the supply chain analyst.")
+        self.check_unlocked("omega_analysts")
         if self.week < self.absent:
-            raise Refused(f"Omega only has another analyst for you on week {self.absent}.")
+            raise Refused(f"Omega only has another analyst for you on {self.when(self.absent)}.")
         self.spend(SUPPLY_SALARY)
         self.supply_analyst = True
         self.stress, self.auto_weeks = 0.0, 0
@@ -935,7 +1261,7 @@ class Game:
                     s.freight * self.usd + self.taxes(s.product, s.goods, s.freight, s.mode, s.trick, s.country))
         total += sum(s.due for s in self.shipments)
         total += sum(self.client_cost(c)[1] for c in self.clients if c.until and c.leaves <= min(self.week + 1, c.until - 1))
-        return total - min(self.dollars, dollars) * self.usd     # already in the wallet
+        return total - min(self.spendable(), dollars) * self.usd     # already in the wallet
 
     def attention(self):
         """What only the player can decide."""
@@ -960,7 +1286,7 @@ class Game:
         r, stress, plans, notes = self.rng, min(self.stress, 1), [], []
         skill = SENIOR_CALM if self.senior() else 1
         budget = self.cash - self.committed() - RESERVE * (1 - stress)
-        radar = self.radar_left()
+        radar, space = self.radar_left(), self.capacity() - self.stored() - self.waiting()
         for a in sorted(self.advice(), key=lambda x: x["abc"]):
             key, have = a["key"], a["stock"] + a["coming"]
             name = self.products[key].name
@@ -987,17 +1313,22 @@ class Game:
             cover = min(ORDER_COVER, shelf - lead - 1) if shelf else ORDER_COVER
             unit = self.quote(a["country"], key, 1000, mode, "fob", True, "none", a["supplier"])["unit"]
             fob = self.fob(a["country"], key, a["supplier"])
-            qty = int(min((point + week * cover - have) * more, budget / unit, radar / fob * .99))
+            want = (point + week * cover - have) * more
+            room = space / VOLUME[key] + min(have, week * lead)      # some of it will be sold until then
+            qty = int(min(want, budget / unit, radar / fob * .99, room))
+            if room < want * .5:
+                notes.append(f"The analyst would order more {name}, but the warehouse has no space.")
             if qty * fob < max(2_000, self.roster[a["supplier"]].minimum):
                 continue
             budget -= qty * unit
             radar -= qty * fob
+            space -= qty * VOLUME[key]
             plans.append((mode, dict(country=a["country"], key=key, qty=qty, insured=True, supplier=a["supplier"])))
             notes.append(f"The analyst {'PANICKED and ' if panic else ''}ordered {qty:,} {name} from "
                          f"{self.roster[a['supplier']].name}{' by air' if mode == 'air' else ''}.")
         for country in COUNTRIES:
             sea = [o for mode, o in plans if mode == "sea" and o["country"] == country]
-            calm = stress < .5 and 2 <= len(sea) <= GROUP_MAX and not any(self.products[o["key"]].shelf for o in sea)
+            calm = self.available("consolidation") and stress < .5 and 2 <= len(sea) <= GROUP_MAX and not any(self.products[o["key"]].shelf for o in sea)
             try:
                 if calm:             # too anxious to wait for a consolidation otherwise
                     self.consolidate(sea)
@@ -1017,7 +1348,7 @@ class Game:
         if not self.supply_analyst:
             raise Refused("You need Omega's supply chain analyst.")
         if not self.present():
-            raise Refused(f"The analyst is resting until week {self.absent}.")
+            raise Refused(f"The analyst is resting until {self.when(self.absent)}.")
         if self.over or self.offer is not None:
             raise Refused("Answer the offer first.")
         notes = self.analyst_orders()
@@ -1035,7 +1366,9 @@ class Game:
         self.absent = 0
 
     def forecast(self, key, weeks=8):
-        """Demand per week expected in some weeks, from the recent trend (Omega's data analyst)."""
+        """Demand per week expected in some weeks, from the recent trend (Omega's data analyst). Keller + Müller's knows the real demand."""
+        if self.km_analyst:
+            return self.products[key].demand * self.season(key, self.week + weeks)
         m = self.stock[key].market
         half = len(m) // 2
         if not half:
@@ -1059,7 +1392,7 @@ class Game:
         """Best supplier to bring a product by sea or truck: (supplier, landed cost in LC, counting the defects).
         None if you can't bring it."""
         p = self.products[key]
-        if not self.available(key) or p.prohibited or (p.cold and not self.room):
+        if not self.available(key) or key in self.grey_zone or (p.cold and not self.room):
             return None
         qty = max(200, round(p.demand * .1 * ORDER_COVER))
         units = {}
@@ -1075,11 +1408,11 @@ class Game:
         if not self.supply_analyst:
             raise Refused("You need Omega's supply chain analyst.")
         if not self.present():
-            raise Refused(f"The analyst is resting until week {self.absent}.")
+            raise Refused(f"The analyst is resting until {self.when(self.absent)}.")
         out, classes = [], self.abc()
         for key, letter in classes.items():
             source = self.best_source(key)
-            if source is None:
+            if source is None or self.cant_sell(key):
                 continue
             country = self.roster[source[0]].country
             p, st = self.products[key], self.stock[key]
@@ -1090,7 +1423,7 @@ class Game:
             ahead = statistics.mean(self.season(key, self.week + i) for i in range(1, lead + ORDER_COVER + 1))
             week = statistics.mean(units) * ahead / past
             safety = round(SERVICE * statistics.pstdev(units) * lead ** .5)
-            coming = sum(s.qty for s in self.shipments if s.product == key)
+            coming = sum(s.qty for s in self.shipments if s.product == key) + sum(x["qty"] for x in self.port if x["key"] == key)
             point = round(week * lead + safety)      # order when stock + coming gets here
             cover = min(ORDER_COVER, p.shelf - lead - 1) if p.shelf else ORDER_COVER
             have = st.qty + coming
@@ -1107,7 +1440,7 @@ class Game:
         out = []
         for key, st in self.stock.items():
             source = self.best_source(key)
-            if source and not st.history and not self.doomed(key) and not any(s.product == key for s in self.shipments):
+            if source and not st.history and not self.doomed(key) and not self.cant_sell(key) and not any(s.product == key for s in self.shipments):
                 out.append((key, *source, 1 - source[1] / self.market_price(key)))
         return sorted((x for x in out if x[3] > 0), key=lambda x: -x[3])
 
@@ -1117,10 +1450,11 @@ class Game:
         lot = self.oxidized.pop(0)
         if sell:
             st = self.stock[lot["key"]]
-            st.cost = (st.cost * st.qty + lot["cost"]) / (st.qty + lot["qty"])
-            st.qty += lot["qty"]
+            self.store(lot["key"], lot["qty"], lot["cost"] / lot["qty"])
             st.trust = min(st.trust, .99)
-        elif lot["insured"] and lot["value"] > CLAIM_COST:
+            return 0
+        self.feats.add("threw away")
+        if lot["insured"] and lot["value"] > CLAIM_COST:
             self.cash += lot["value"] - CLAIM_COST
             return lot["value"] - CLAIM_COST
         return 0
@@ -1148,6 +1482,7 @@ class Game:
     def lose_account(self, key, reason):
         a = self.accounts.pop(key)
         self.away[key] = self.week + ACCOUNT_AWAY
+        self.goodbyes = [x for x in self.goodbyes if x["week"] > self.week - GOODBYE] + [dict(key=key, name=a.name, week=self.week, reason=reason)]
         self.say(f"BIG CUSTOMER LOST: {a.name} ({self.products[key].name}) {reason}.")
 
     def big_customers(self):
@@ -1170,7 +1505,7 @@ class Game:
         skill = self.sales()["accounts"]
         for key in list(self.accounts):
             if self.takeover:
-                self.lose_account(key, "now buys from the multinational")
+                self.lose_account(key, f"now buys from {self.buyer}")
             elif self.week >= self.accounts[key].start and self.rng.random() < .05 - .04 * skill:
                 self.lose_account(key, "was taken by a competitor")
         for key, p in self.products.items():
@@ -1179,10 +1514,10 @@ class Game:
                     or self.away.get(key, 0) > self.week or st.trust < 1 or st.reach < ACCOUNT_REACH):
                 continue
             if self.rng.random() < .04 + .16 * skill:
-                a = Account(key, p.big, max(1, round(p.demand * self.rng.uniform(.12, .20))),
+                a = Account(key, BIG[key], max(1, round(p.demand * self.rng.uniform(.12, .20))),
                             self.market_price(key) * self.rng.uniform(.85, .95), self.week + ACCOUNT_ANSWER)
                 self.proposals[key] = a
-                self.say(f"BIG CUSTOMER: {a.name} wants {a.qty:,} {p.name} every week for {a.price:,.2f} LC each.")
+                self.say(f"BIG CUSTOMER: {a.name} ({p.big[0].lower() + p.big[1:]}) wants {a.qty:,} {p.name} every week for {a.price:,.2f} LC each.")
 
     def supply(self, key):
         """Delivers the week's volume to the big customer. Returns (units sold, units wanted)."""
@@ -1212,7 +1547,6 @@ class Game:
             raise Refused("Only available after your first RADAR upgrade.")
         self.spend(ROOM_PRICE)
         self.room = True
-        self.unlock("kit")
 
     def call_repair(self):
         if self.broken is None:
@@ -1258,14 +1592,19 @@ class Game:
         """Shipments on the way stay with the old forwarder."""
         if key == self.forwarder:
             raise Refused(f"You already work with {FORWARDERS[key]['name']}.")
-        if not self.available(key):
-            raise Refused("That is still locked.")
+        self.check_unlocked(key)
         if self.week < self.contract_until:
             raise Refused(f"Your contract with {FORWARDERS[self.forwarder]['name']} "
-                          f"goes until week {self.contract_until}.")
+                          f"goes until {self.when(self.contract_until)}.")
+        if self.km_space:
+            self.leave_km_space()
+            self.say("You don't use Keller + Müller's warehouse anymore.")
         if self.omega_analyst:
             self.omega_analyst = False
             self.say("Omega's data analyst left with them. A regular one takes their place.")
+        if self.km_analyst:
+            self.km_analyst = False
+            self.say("Keller + Müller's data analyst left with them. A regular one takes their place.")
         self.supply_analyst = False
         self.credit = None           # what you owe comes on the next monthly invoice
         self.forwarder = key
@@ -1283,12 +1622,13 @@ class Game:
             self.over, self.score = "sold", self.offer
         elif self.offers_made == MAX_OFFERS - 1:
             self.over = "closed"
-            self.say("You refused the last offer. The multinational took your customers and the company closed.")
+            self.say(f"You refused the last offer. {self.buyer} took your customers and the company closed.")
         else:
-            self.say("You refused. The multinational starts dumping prices.")
+            self.say(f"You refused. {self.buyer} starts dumping prices.")
             self.takeover = True
             self.next_offer = self.week + 4
         self.offer = None
+        self.earn()
 
     # ---- weekly turn
     def advance(self):
@@ -1298,8 +1638,7 @@ class Game:
             raise Refused("Answer the offer first.")
         self.log = []
         self.week += 1
-        if self.week >= KM_WEEK:
-            self.unlock("km")
+        self.omega_weeks += self.forwarder == "omega"
         for _ in range(5):
             self.usd *= 1 + self.rng.gauss(0, USD_SWING) + (self.usd_target / self.usd - 1) * USD_PULL
             self.usd = min(max(self.usd, USD_FLOOR), USD_CEILING)
@@ -1307,9 +1646,6 @@ class Game:
         for c, rate in self.rates.items():
             rate *= 1 + self.rng.gauss(0, RATE_SWING) + (1 - rate) * .1
             self.rates[c] = min(max(rate, .6), 1.6)
-        for k, p in self.products.items():
-            now = self.index[k]
-            self.index[k] = min(max(now * (1 + self.rng.gauss(0, p.swing) + (1 - now) * .05), .7), 1.4)
         self.guess = self.rng.uniform(.5, 1.5)
         self.yellow += self.rng.choice((-1, 1)) * self.rng.uniform(.01, .02)
         self.yellow = min(max(self.yellow, 0), .6)
@@ -1318,14 +1654,14 @@ class Game:
                 del self.pending_licenses[key]
                 self.licenses.add(key)
                 self.say(f"License approved: {self.products[key].name}.")
-                if len(self.licenses) >= 2:
-                    self.unlock("canada")
         for key, until in list(self.suspended.items()):
             if until <= self.week:
                 del self.suspended[key]
                 self.say(f"The license suspension of {self.products[key].name} ended.")
         self.laws()
         self.business()
+        self.newcomers()
+        self.reprice()
         try:
             self.upgrade_radar()
             limit = RADAR[self.radar]
@@ -1347,11 +1683,13 @@ class Game:
             self.monthly()
         self.multinational()
         self.police()
+        self.study()
         self.nerves()
         if self.cash < 0 < self.dollars:             # the bank turns your dollars into LC
             usd = min(self.dollars, -self.cash / self.dollar_sale())
             self.sell_dollars(usd)
             self.say(f"You had no LC left: USD {usd:,.0f} of your wallet were sold, with {IOF:.0%} of IOF.")
+        self.earn()
         if self.over == "arrested":
             return self.log
         if self.cash < OVERDRAFT and not self.over:
@@ -1388,6 +1726,9 @@ class Game:
                 elif limit - self.week == 3:
                     self.say(f"{qty} {name} must be sold in 3 weeks.")
             st.batches = [b for b in st.batches if b[0] > self.week]
+        for x in [x for x in self.port if x["expires"] and x["expires"] <= self.week]:
+            self.port.remove(x)
+            self.say(f"{x['qty']} {self.products[x['key']].name} passed the limit date at the port and were thrown away.")
 
     def election(self):
         """Weeks since the election period started, None outside of it."""
@@ -1406,7 +1747,7 @@ class Game:
         every = self.week % 13 == 9          # one law each 3 months, and more and more on top of it
         extra = self.rng.random() < self.week // LAW_GROWTH_WEEKS * LAW_GROWTH
         for _ in range(every + extra):
-            legal = [k for k, p in self.products.items() if not p.prohibited]
+            legal = [k for k in self.products if k not in self.grey_zone and self.available(k)]
             mine = [k for k in legal if any(self.stock[k].sold)]
             if mine and self.rng.random() < LAW_AIM:
                 legal = mine
@@ -1443,9 +1784,33 @@ class Game:
             self.tariffs.append((self.week + self.rng.randint(13, 52), key, -cut))
             self.say(f"NEW LAW (elections): import duty on {p.name} goes down by {cut:.0%}.")
 
+    def legalize(self):
+        """In the elections, the president allows some prohibited products to get votes. It doesn't last."""
+        if not self.available("ecig"):
+            return
+        until = self.week + ELECTION_LENGTH + LEGAL_AFTER
+        keys = self.rng.sample(self.grey_zone, self.rng.randint(*LEGAL_COUNT))
+        for key in keys:
+            self.products[key].prohibited = False
+            self.legal_until[key] = until
+        self.say(f"LEGAL FOR NOW: to get votes, the {self.side[HOME]} wing president of your country allowed "
+                 f"{', '.join(self.products[k].name for k in keys)}. The ban is back on {self.when(until)}, also for what is still on the way.")
+
+    def ban_again(self):
+        back = [k for k, week in self.legal_until.items() if week <= self.week]
+        for key in back:
+            del self.legal_until[key]
+            self.products[key].prohibited = True
+            self.banned[key] = self.week
+        if back:
+            self.say(f"PROHIBITED AGAIN: {', '.join(self.products[k].name for k in back)}. The police counts what you sell from now on, "
+                     "and what arrives declared as what it is will be seized.")
+
     def politics(self):
+        self.ban_again()
         now = self.election()
         if now == 0:
+            self.legalize()
             self.votes = {c: min(max(self.rng.gauss(.5, .2), .1), .9) for c in VOTERS}
             self.tariffs = [t for t in self.tariffs if t[2] < 0]
             self.taxes_of = {c: {} for c in VOTERS}
@@ -1495,24 +1860,27 @@ class Game:
                 self.say(f"{old.name} ({COUNTRIES[old.country]}) is back in business.")
                 continue
             name = self.names[old.country].pop(0)
+            worse = self.rng.uniform(.5, 1.5)        # less reliable, and cheaper because of it
             self.closed[key] = None
-            self.roster[f"{key}*"] = replace(old, name=name, price=round(old.price * self.rng.uniform(.95, 1.05), 2),
-                                             late=round(old.late * self.rng.uniform(.5, 1.5), 3),
+            self.roster[f"{key}*"] = replace(old, name=name, price=round(old.price * (1 - .1 * (worse - 1)), 2),
+                                             late=round(old.late * worse, 3),
                                              defect=round(old.defect * self.rng.uniform(.5, 1.5), 3))
             self.say(f"NEW SUPPLIER: {name} takes the place of {old.name} in {COUNTRIES[old.country]}.")
         if self.week < CLOSING_START or (self.week - CLOSING_START) % 52:
             return
         back = (self.week // 52 + 2) * 52 - 1        # last week of the next year
-        candidates = [k for k in self.roster if k not in self.closed]
+        candidates = [k for k, s in self.roster.items() if self.trading(k) and self.available(s.country)]
         self.rng.shuffle(candidates)
         gone, wanted = [], self.rng.randint(*CLOSINGS)
         for key in candidates:
-            others = {x for k, s in self.roster.items() if k != key and k not in self.closed for x in s.sells}
+            others = {x for k in candidates if k != key and k not in self.closed for x in self.roster[k].sells}
             if len(gone) < wanted and others.issuperset(self.roster[key].sells):     # no product disappears
                 self.closed[key] = back
                 gone.append(key)
+        if not gone:
+            return
         self.say("OUT OF BUSINESS: " + ", ".join(f"{self.roster[k].name} ({COUNTRIES[self.roster[k].country]})" for k in gone)
-                 + f". Back or replaced around week {back}. What is already on the way still arrives.")
+                 + f". Back or replaced around {self.when(back)}. What is already on the way still arrives.")
         if any(self.delivered_by.get(k) for k in gone):
             self.worry(.15)
 
@@ -1525,7 +1893,7 @@ class Game:
         taxes = {}
         if self.side[c] == "left":
             for key, p in self.products.items():
-                if not p.prohibited and r.random() < SMALL_TAX_SPREAD:
+                if key not in self.grey_zone and r.random() < SMALL_TAX_SPREAD:
                     taxes[key] = round(r.uniform(*SMALL_TAX), 2)
         hit = []
         for name, keys in big.items():
@@ -1548,7 +1916,7 @@ class Game:
         """Chance of the right winning, as the data analyst sees it. Omega's analyst reads the polls better."""
         if not self.analyst:
             raise Refused("You need a data analyst for the dashboard.")
-        error = .05 if self.omega_analyst else .15
+        error = .02 if self.km_analyst else .05 if self.omega_analyst else .15
         noise = random.Random(self.week)         # the same poll all week, without touching the game
         return {c: min(max(p + noise.gauss(0, error), .02), .98) for c, p in self.votes.items()}
 
@@ -1600,14 +1968,19 @@ class Game:
         self.cash -= amount
         s.cost += amount
 
+    def spendable(self):
+        """Dollars of the wallet that can pay for shipments."""
+        return self.dollars if self.pay_with_dollars else 0.0
+
     def pay_usd(self, s, usd):
-        """The dollar wallet goes first, at the price you paid for those dollars."""
-        used = min(self.dollars, usd)
+        """The dollar wallet goes first, at the price you paid for those dollars, unless you chose to pay in LC."""
+        used = min(self.spendable(), usd)
         self.dollars -= used
         s.cost += used * self.dollar_cost
         self.pay(s, (usd - used) * self.usd)
 
     def buy_dollars(self, usd):
+        self.check_unlocked("wallet")
         self.check_frozen()
         if usd <= 0:
             raise Refused("The number must be positive.")
@@ -1690,14 +2063,14 @@ class Game:
         if s.release == 0:           # travel events are rolled once
             late = 0
             if not s.checked and r.random() < self.lateness(s.supplier):
-                late = r.randint(1, 3)
-                self.say(f"{self.roster[s.supplier].name} shipped late: {name} arrives on week {s.arrives + late}.")
+                late = r.randint(1, 5 if self.lateness(s.supplier) >= UNRELIABLE else 3)
+                self.say(f"{self.roster[s.supplier].name} shipped late: {name} arrives on {self.when(s.arrives + late)}.")
             elif s.mode == "land" and r.random() < .10:
                 late = 1
-                self.say(f"{name} is stopped at the border until week {s.arrives + late}.")
+                self.say(f"{name} is stopped at the border until {self.when(s.arrives + late)}.")
             elif s.mode == "sea" and r.random() < .03:
                 late = r.randint(3, 5)
-                self.say(f"{name} is delayed until week {s.arrives + late}.")
+                self.say(f"{name} is delayed until {self.when(s.arrives + late)}.")
             elif s.mode in ("air", "courier") and r.random() < .60:
                 late = 1
                 self.say(f"{name} is delayed by a few days.")
@@ -1810,7 +2183,7 @@ class Game:
             if s not in self.shipments:
                 batch.remove(s)
             elif s.due:
-                self.say(f"Pay the tariff of {s.due:,.0f} LC to release {name} (release). On week {s.deadline} you lose it for good.")
+                self.say(f"Pay the tariff of {s.due:,.0f} LC to release {name} (release). On {self.when(s.deadline)} you lose it for good.")
         self.clear(batch)
 
     def dodges_license(self, s):
@@ -1848,7 +2221,7 @@ class Game:
             self.say(f"CAUGHT misdeclaring ({TRICKS[s.trick].lower()}). You pay the missing taxes and a fine.")
         if self.dodges_license(s):
             if self.rng.random() >= DODGE_CAUGHT:
-                return self.unlock("ecig")
+                return self.feats.add("cheated")
             fine = DODGE_FINE[0] + DODGE_FINE[1] * s.goods * self.usd
             self.pay(s, fine)
             s.state, s.held_since = "held", self.week
@@ -1860,7 +2233,7 @@ class Game:
         if p.license and visible and s.product in self.suspended:
             s.state, s.held_since = "held", self.week
             self.worry(.10)
-            return self.say(f"{name} is held: your license is suspended until week {self.suspended[s.product]}.")
+            return self.say(f"{name} is held: your license is suspended until {self.when(self.suspended[s.product])}.")
         if p.license and s.product not in self.licenses and visible:
             self.pay(s, s.goods * self.usd * .15)
             s.state, s.held_since = "held", self.week
@@ -1872,17 +2245,17 @@ class Game:
             self.pay(s, AGENCY_FINE + s.goods * self.usd * (AGENCY_RATE + STORAGE * weeks))
             self.worry(.08)
             self.say(f"{p.agency} found a document mistake made by {fwd['name']}. "
-                     f"{name} is held until week {s.release} and you are fined.")
+                     f"{name} is held until {self.when(s.release)} and you are fined.")
             recent = [w for w in self.mistakes.get(s.product, []) if w > self.week - SUSPEND_WINDOW]
             recent.append(self.week)
             if len(recent) >= SUSPEND_AFTER:
                 recent = []
                 self.suspended[s.product] = self.week + SUSPEND_WEEKS
-                self.say(f"{p.agency} SUSPENDED your {p.name} license until week {self.week + SUSPEND_WEEKS}: "
+                self.say(f"{p.agency} SUSPENDED your {p.name} license until {self.when(self.week + SUSPEND_WEEKS)}: "
                          f"{SUSPEND_AFTER} document mistakes in 6 months.")
             self.mistakes[s.product] = recent
         if s.trick != "none" and not caught:
-            self.unlock("ecig")
+            self.feats.add("cheated")
 
     def deliver(self, s):
         name = self.label([s]) if not s.group else f"Order #{s.id} ({s.qty} {self.products[s.product].name})"
@@ -1904,27 +2277,19 @@ class Game:
             self.oxidized.append(dict(key=s.product, qty=bad, cost=bad * unit, insured=s.insured,
                                       value=s.goods * self.usd * bad / s.qty))
             self.say(f"{bad} {self.products[s.product].name} arrived OXIDIZED. Sell them anyway or throw them away?")
-        if good:
-            st.cost = (st.cost * st.qty + good * unit) / (st.qty + good)
-            st.qty += good
-        if s.expires:
-            st.batches = sorted(st.batches + [[s.expires, s.qty]])
+        out = self.store(s.product, good, unit, s.expires) if good else 0
         self.traded += 0 if s.informal() else s.declared
         about = "Estimated landed cost, until the invoice" if CARRIERS[s.forwarder]["monthly"] else "Landed cost"
         self.say(f"{name} delivered. {about}: {unit:,.2f} LC per unit.")
-        if self.received >= 3:
-            self.unlock("china")
-        if self.received >= 10:
-            self.unlock("germany")
-        if self.received >= 20:
-            self.unlock("japan")
-        if self.traded >= 300_000:
-            self.unlock("dubai")
+        if out:
+            self.say(f"NO SPACE: {out:,} {self.products[s.product].name} don't fit in the warehouse. They wait at the port, for {PORT_FEE:.0%} "
+                     "of their cost per week, and come in as you sell.")
 
     def sell(self):
         self.big_income = 0.0
         income = 0
         team = self.sales()
+        self.move_in()
         for key, st in self.stock.items():
             p = self.products[key]
             p.demand *= 1 + self.rng.gauss(.001, .015)
@@ -1936,6 +2301,7 @@ class Game:
                 market = min(market, self.plant["price"])    # you sell at the factory price
             ratio = market / st.price
             power = team["power"] * st.trust * (1.6 if p.easy else st.reach)
+            power *= self.appeal(key)
             power *= ratio ** (team["firm"] if ratio < 1 else 2.5)
             if self.partner_revenge and self.week >= self.partner_revenge[0] and key == self.partner_revenge[1]:
                 power *= .75
@@ -1961,6 +2327,13 @@ class Game:
                 st.history = (st.history + [(sold + sent, sold * st.price + self.big_income - big)])[-HISTORY:]
             sold += sent
             st.qty -= sold
+            if had or st.records:
+                value = (sold - sent) * st.price + self.big_income - big
+                st.records = (st.records + [(self.week, sold, value, demand, st.qty, sold * st.cost)])[-52:]
+            if sold:
+                st.weeks_sold += 1
+                if st.weeks_sold == SEASON_WEEKS:
+                    self.learn_season(key)
             left = sold
             for batch in st.batches:     # the oldest goes first
                 used = min(batch[1], left)
@@ -1970,20 +2343,29 @@ class Game:
             self.cash -= st.qty * st.cost * .002
             st.sold = (st.sold + [sold])[-SHARE_WINDOW:]
             st.market = (st.market + [demand])[-SHARE_WINDOW:]
+        self.notice_unsold()
         income += self.big_income
         self.cash += income
         self.revenue = (self.revenue + [income])[-52:]
         self.total_sales += income
-        if self.total_sales >= 1_000_000:
-            self.unlock("france")
         if not self.analyst and self.total_sales >= ANALYST_AUTO:
             self.analyst = True
             self.say("Your company reached 1,000,000 LC in sales. Sales and Marketing hired a data analyst.")
 
+    def notice_unsold(self):
+        """The data analyst sees the products that only fill the warehouse, once for each."""
+        stuck = {k for k, st in self.stock.items() if st.qty and self.cant_sell(k)}
+        new = [k for k in self.stock if k in stuck - self.noticed]
+        if self.analyst and new:
+            names = listed([self.products[k].name for k in new])
+            self.say(f"DATA ANALYST: your partner CAN'T SELL {names}. They only fill the warehouse until you hire Intersales or a sales manager.")
+            self.noticed |= set(new)
+        self.noticed &= stuck
+
     def monthly(self):
         self.cash -= OVERHEAD + self.sales_cost() + (SUPPLY_SALARY if self.supply_analyst else 0)
-        self.cash -= OMEGA_ANALYST_SALARY if self.omega_analyst else ANALYST_SALARY if self.analyst else 0
-        self.cash -= ROOM_ENERGY if self.room else 0
+        self.cash -= KM_ANALYST_SALARY if self.km_analyst else OMEGA_ANALYST_SALARY if self.omega_analyst else ANALYST_SALARY if self.analyst else 0
+        self.cash -= (ROOM_ENERGY if self.room else 0) + (KM_RENT if self.km_space else 0)
         if self.credit != "on" or self.week % 8 == 0:
             self.bill()
         self.gsb_margin *= 1 + FORWARDERS["gsb"]["growth"]
@@ -2019,14 +2401,14 @@ class Game:
         if self.plant is None:
             if self.week < PLANT_NEWS or self.takeover:
                 return
-            sales = {k: sum(v for _, v in st.history) for k, st in self.stock.items() if not self.products[k].prohibited}
+            sales = {k: sum(v for _, v in st.history) for k, st in self.stock.items() if k not in self.grey_zone}
             key = max(sales, key=sales.get)
             if not sales[key]:
                 return               # they wait until you sell something legal
             self.plant = dict(key=key, opens=self.week + PLANT_BUILD, price=0, taken=0)
             self.worry(.15)
             return self.say(f"FACTORY: a multinational is building a {self.products[key].name} factory in your country. It starts "
-                            f"selling on week {self.plant['opens']}, way cheaper than importing.")
+                            f"selling on {self.when(self.plant['opens'])}, way cheaper than importing.")
         plant, key = self.plant, self.plant["key"]
         name, st = self.products[key].name, self.stock[key]
         if self.week < plant["opens"]:
@@ -2046,6 +2428,10 @@ class Game:
                 plant["taken"] = min(1, round(plant["taken"] + PLANT_DROP, 2))
                 if plant["taken"] == 1:
                     self.say(f"FACTORY: nobody buys {name} from you anymore.")
+        if plant["taken"] == 1:
+            for x in [x for x in self.port if x["key"] == key]:
+                self.port.remove(x)
+                st.qty += x["qty"]
         if plant["taken"] == 1 and st.qty:
             money = st.qty * plant["price"] * PLANT_SCRAP
             self.cash += money
@@ -2055,11 +2441,17 @@ class Game:
     # ---- the end of the easy money
     def check_frozen(self):
         if self.week < self.frozen:
-            raise Refused(f"The police froze your account until week {self.frozen}: no imports, contracts or dollars.")
+            raise Refused(f"The police froze your account until {self.when(self.frozen)}: no imports, contracts or dollars.")
 
     def smuggled_share(self):
         """Your market shares of all the prohibited products, added up."""
-        return sum(self.share(k) * len(self.stock[k].market) / SHARE_WINDOW for k, p in self.products.items() if p.prohibited)
+        total = 0
+        for k, p in self.products.items():
+            weeks = min(SHARE_WINDOW, self.week + 1 - self.banned.get(k, -SHARE_WINDOW))     # what you sold while it was legal doesn't count
+            sold, market = self.stock[k].sold[-weeks:], self.stock[k].market[-weeks:]
+            if p.prohibited and weeks and sum(market):
+                total += sum(sold) / sum(market) * len(market) / SHARE_WINDOW
+        return total
 
     def police(self):
         """A competitor gets tired of losing sales to smuggled products and reports you. Too much of it always brings the police."""
@@ -2081,6 +2473,8 @@ class Game:
         for k, p in self.products.items():
             st = self.stock[k]
             if p.prohibited:
+                st.qty += sum(x["qty"] for x in self.port if x["key"] == k)
+                self.port = [x for x in self.port if x["key"] != k]
                 taken += [f"{st.qty:,} {p.name}"] if st.qty else []
                 st.qty, st.batches, st.sold = 0, [], [0] * len(st.sold)      # your customers are gone too
         self.oxidized = [lot for lot in self.oxidized if not self.products[lot["key"]].prohibited]
@@ -2094,7 +2488,7 @@ class Game:
         self.worry(.30)
         self.say(f"POLICE (raid {self.raids}): {'they found out how much you smuggle' if share >= limit else 'a competitor reported you'}. "
                  f"They took {', '.join(taken) or 'no stock'} and USD {dollars:,.0f} of your wallet, fined you {fine:,.0f} LC ({rate:.0%}), "
-                 f"and froze your account until week {self.frozen}: no imports, contracts or dollars. "
+                 f"and froze your account until {self.when(self.frozen)}: no imports, contracts or dollars. "
                  + (f"Next time they come for sure at {RAID_SHARES[1]:.0%}." if self.raids == 1 else
                     f"If you reach {RAID_SHARES[2]:.0%} again, you will be ARRESTED."))
 
@@ -2162,7 +2556,7 @@ class Game:
             elif self.week >= c.calls and self.received >= CLIENT_RECEIVED:
                 c.answer, c.margin = self.week + CLIENT_ANSWER, self.rng.uniform(*CLIENT_MARGIN)
                 self.say(f"CONTRACT: {c.name} wants you to coordinate their shipments of {c.cargo} from {COUNTRIES[c.country]} "
-                         f"for 6 months. Answer before week {c.answer} (contracts).")
+                         f"for 6 months. Answer before {self.when(c.answer)} (contracts).")
 
     def send_cargo(self, c):
         x = Cargo(self.next_id, c, self.forwarder, self.week + (1 if self.rng.random() < .4 else 2), self.guess, bill=self.client_price(c))
@@ -2197,7 +2591,7 @@ class Game:
             if x.late:
                 x.arrives += x.late
                 x.tell = self.week + CLIENT_NEWS
-                self.say(f"{name} is delayed until week {x.arrives}. Tell them about it (inform).")
+                self.say(f"{name} is delayed until {self.when(x.arrives)}. Tell them about it (inform).")
                 if x.late >= CLIENT_LATE:
                     self.upset(c, f"is {x.late} weeks late")
                 return
@@ -2205,10 +2599,11 @@ class Game:
         self.count_credit(x.forwarder)
         paid = x.bill * (1 if x.silent or x.tell else 1 + c.margin)
         self.cash += paid
+        c.paid = self.week
         self.say(f"{name} arrived. They paid {paid:,.0f} LC.")
 
     def value(self):
-        stock = sum(s.qty * s.cost for s in self.stock.values())
+        stock = sum(s.qty * s.cost for s in self.stock.values()) + sum(x["qty"] * x["unit"] for x in self.port)
         return max(self.cash + self.dollars * self.usd + sum(x.bill for x in self.cargos) - self.owed() + stock * .8 + sum(self.revenue[-26:]), 10_000)
 
     def multinational(self):
@@ -2218,11 +2613,12 @@ class Game:
                 self.offers_made += 1
                 self.offer = self.first_offer * .75 ** self.offers_made
                 last = " This is their LAST offer." if self.offers_made == MAX_OFFERS - 1 else ""
-                self.say(f"The multinational is back with a lower offer: {self.offer:,.0f} LC.{last}")
+                self.say(f"{self.buyer} is back with a lower offer: {self.offer:,.0f} LC.{last}")
         elif self.analyst and self.week >= SHARE_WINDOW and self.year_sales() >= WIN_SALES:
-            for key in self.stock:
-                if self.share(key) >= WIN_SHARE and not self.products[key].prohibited:
+            for c, name in CATEGORIES.items():
+                if self.category_share(c) >= WIN_SHARE:
+                    self.buyer = BUYERS[c]
                     self.first_offer = self.offer = self.value()
-                    self.say(f"You have {self.share(key):.0%} of the {self.products[key].name} market. "
-                             f"A multinational offers {self.offer:,.0f} LC for your company.")
+                    self.say(f"You have {self.category_share(c):.0%} of the {name} market. "
+                             f"{self.buyer} offers {self.offer:,.0f} LC for your company.")
                     break

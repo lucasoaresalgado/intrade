@@ -2,5 +2,11 @@ __pycache__/
 # the player's save
 unlocks.json
 unlocks.json.bak
+*.save
+*.old
+*.new
 # Windows download marks
 *:Zone.Identifier
+# the interface: installed and built with npm
+node_modules/
+web/dist/

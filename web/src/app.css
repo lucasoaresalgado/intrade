@@ -1,0 +1,116 @@
+:root {
+  --night: #12152b;
+  --night-2: #1c2140;
+  --night-3: #2a3056;
+  --teal: #17343f;
+  --glass: #12152bd6;      /* the view shows through */
+  --paper: #f1dfc0;
+  --paper-2: #e2cba4;
+  --ink: #1b1c33;
+  --ink-2: #57434a;
+  --text: #f6ead6;
+  --text-2: #b9b6d3;
+  --line: #d99b94;
+  --gold: #f2ab27;
+  --gold-2: #ffd076;
+  /* states, always with an icon and a word */
+  --good: #7fdc74;
+  --bad: #ff9a94;
+  --info: #7fc0ff;
+  --good-bg: #1f6b35;
+  --bad-bg: #a3252f;
+  --info-bg: #1c5c9c;
+  --title: 'Jersey 15', 'Barlow Semi Condensed', sans-serif;
+  --body: 'Barlow Semi Condensed', 'Segoe UI', sans-serif;
+  --px: 3px;
+  color-scheme: dark;
+  font-family: var(--body);
+  color: var(--text);
+  background: #2b1c48;
+}
+.plain { --glass: var(--night); --title: var(--body); font-size: .94em; }
+
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h2, h3 { font-family: var(--title); font-weight: 400; line-height: 1.1; }
+h2 { font-size: 1.95rem; }
+h3 { font-size: 1.55rem; }
+strong { font-weight: 600; }
+
+:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
+.paper :focus-visible { outline-color: #1c5c9c; }
+
+/* Pixel frame: the four shadows leave the corners empty, like a corner cut in steps */
+.frame {
+  margin: var(--px);
+  background: var(--glass);
+  box-shadow: 0 calc(-1 * var(--px)) var(--line), 0 var(--px) var(--line), calc(-1 * var(--px)) 0 var(--line), var(--px) 0 var(--line);
+}
+.panel { padding: 0.9rem 1rem; }
+.paper { background: #f1dfc0f2; color: var(--ink); --text-2: var(--ink-2); --good: #1c6330; --bad: #9c1f2a; --info: #1c5c9c; color-scheme: light; }
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.5rem; margin: 2px; padding: 0.3rem 0.9rem; border: 0;
+  font-family: var(--title); font-size: 1.3rem;
+  color: var(--text); background: var(--night-3);
+  box-shadow: 0 -2px #6d74a8, 0 2px #0a0c1a, -2px 0 #6d74a8, 2px 0 #0a0c1a;
+}
+.btn { transition: transform 0.08s; }
+.btn:hover:not(:disabled) { background: #394178; transform: translateY(-2px); }
+.btn:active:not(:disabled) { transform: translateY(2px); }
+.btn:disabled { opacity: 0.55; }
+.btn.main { color: var(--ink); background: var(--gold); box-shadow: 0 -2px #ffe0a0, 0 2px #7a4a08, -2px 0 #ffe0a0, 2px 0 #7a4a08; }
+.btn.main:hover:not(:disabled) { background: var(--gold-2); }
+.btn.danger { background: var(--bad-bg); box-shadow: 0 -2px #ff9a94, 0 2px #3d0a10, -2px 0 #ff9a94, 2px 0 #3d0a10; }
+.btn.danger:hover:not(:disabled) { background: #c23540; }
+
+input:not([type='radio'], [type='checkbox']), select {
+  min-height: 2.5rem; padding: 0.3rem 0.6rem; border: 2px solid #8a7f9f; border-radius: 0;
+  background: var(--night); color: var(--text); font-variant-numeric: tabular-nums;
+}
+.paper input:not([type='radio'], [type='checkbox']), .paper select { background: #fffaf0; color: var(--ink); border-color: #7b6468; color-scheme: light; }
+
+input[type='radio'], input[type='checkbox'] { width: 1.15rem; height: 1.15rem; margin: 0; flex: none; accent-color: #1c5c9c; }
+
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-2); }
+.small { font-size: 0.95rem; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.between { justify-content: space-between; }
+.stack { display: grid; gap: 0.9rem; align-content: start; }
+.tight { gap: 0.4rem; }
+.cards { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.lines { display: grid; gap: 0.25rem; }
+.lines > div { display: flex; justify-content: space-between; gap: 1rem; }
+.lines dd { text-align: right; font-variant-numeric: tabular-nums; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; font-size: 0.95rem; color: var(--text-2); white-space: nowrap; }
+th, td { padding: 0.45rem 0.6rem; border-bottom: 2px solid var(--night-3); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+.paper th, .paper td { border-color: var(--paper-2); }
+th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Cards: lib/tilt.ts says where the mouse is */
+.cards > *, .top > div, .tiles > div, nav > button { position: relative; transition: transform 0.18s ease-out, filter 0.18s; }
+.held { z-index: 2; transform: perspective(900px) translateY(-5px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.025); transition-duration: 0.06s; filter: drop-shadow(0 12px 0 #0a0c1a66); --line: var(--gold-2) !important; }
+.held::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle 15rem at var(--mx, 50%) var(--my, 50%), #fff3cc30, transparent); }
+.held:active { transform: perspective(900px) translateY(0) scale(0.99); }
+
+/* everything still scrolls, without the bars */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

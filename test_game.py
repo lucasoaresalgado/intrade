@@ -1,7 +1,17 @@
 """python3 -m unittest"""
+import re
 import unittest
-from game import NO_ANALYST_CAP, SEA_WEEKS, SUPPLIERS, UNLOCKS, Account, Game, Refused
+from pathlib import Path
+import game
+from game import BIG, BUYERS, CATEGORIES, CLIENTS, NEW_NAMES, DIFFICULTY, SELLING, VOLUME, WAREHOUSES, PLACES, NO_ANALYST_CAP, SEA_WEEKS, SUPPLIERS, UNLOCKS, Account, Refused
 from sim import play
+
+
+def Game(seed=None, unlocked=tuple(UNLOCKS)):
+    """With everything unlocked, and every supplier in the market, unless the test is about that."""
+    g = game.Game(seed, unlocked)
+    g.missing = set()
+    return g
 
 
 def strong_team(g):
@@ -313,7 +323,7 @@ class Rules(unittest.TestCase):
         self.assertLess(g.dumping, 1)
 
     def test_locks_and_refusals(self):
-        g = Game(1)
+        g = Game(1, ())
         with self.assertRaises(Refused):
             g.order("china", "quad", 10)
         g = Game(1, ["china", "ecig"])
@@ -380,9 +390,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(g.over, "bankrupt")
 
     def test_km_contract_and_refusals(self):
-        g = Game(1)
         with self.assertRaises(Refused):
-            g.hire_forwarder("km")           # locked
+            Game(1, ()).hire_forwarder("km")             # locked
         g = self.km()
         for trick in ("code", "value", "quantity"):
             with self.assertRaises(Refused):
@@ -407,17 +416,8 @@ class Rules(unittest.TestCase):
         p = prices(g)
         self.assertGreater(p["gsb"], p["tradexperts"])
 
-    def test_km_shows_up_at_week_90(self):
-        g = Game(1)
-        while g.week < 89:
-            g.cash = 10**6
-            g.advance()
-        self.assertFalse(g.available("km"))
-        g.advance()
-        self.assertTrue(g.available("km"))
-
     def omega(self):
-        g = Game(1, ["china", "ecig"])
+        g = Game(1)
         g.cash = 10**7
         with self.assertRaises(Refused):
             g.hire_supply_analyst()          # only for their clients
@@ -477,20 +477,6 @@ class Rules(unittest.TestCase):
             for key in s.sells:
                 self.assertIn(s.country, g.products[key].fob, (k, key))
 
-    def test_every_country_can_be_unlocked(self):
-        g = Game(1)
-        g.rng.random = lambda: .5
-        g.cash = 10**7
-        g.received, g.traded, g.total_sales = 30, 4_000_000, 10**6
-        g.upgrade_radar()
-        g.request_license("car")
-        g.request_license("kit")
-        g.order("us", "quad", 10, mode="air")
-        for _ in range(5):
-            g.advance()
-        for country in ("china", "mexico", "canada", "germany", "france", "dubai", "japan"):
-            self.assertTrue(g.available(country), country)
-
     def test_suppliers(self):
         g = Game(1, list(UNLOCKS))
         with self.assertRaises(Refused):
@@ -535,7 +521,7 @@ class Rules(unittest.TestCase):
         for n, factor in ((2, .75), (3, .65)):
             g, group, orders = self.group(n)
             for s, o in zip(group.shipments, orders):
-                q = Game.quote(g, o["country"], o["key"], 100, "sea", "fob", True, "none")
+                q = game.Game.quote(g, o["country"], o["key"], 100, "sea", "fob", True, "none")
                 self.assertAlmostEqual(s.freight, (q["freight"] - q["insurance"]) * factor + q["insurance"])
             while g.shipments:
                 g.yellow = -1
@@ -628,6 +614,11 @@ class Rules(unittest.TestCase):
 
     def test_the_analyst_orders_for_you(self):
         g = self.auto()
+        g.warehouse = 0
+        self.assertTrue(any("no space" in e for e in g.delegate()))
+        self.assertLessEqual(g.waiting(), 61)
+        g = self.auto()
+        g.warehouse = 3
         notes = g.delegate()
         self.assertGreaterEqual(len(g.shipments), 3)
         self.assertTrue(any("consolidated" in e for e in notes))
@@ -862,6 +853,24 @@ class Rules(unittest.TestCase):
             g.sell_dollars(1)
         with self.assertRaises(Refused):
             g.buy_dollars(10**6)
+
+    def test_keep_the_dollars_and_pay_in_lc(self):
+        g = Game(1)
+        g.buy_dollars(1_000)
+        g.pay_with_dollars, cash = False, g.cash
+        s = g.order("us", "quad", 100)               # USD 900 of deposit
+        self.assertAlmostEqual(g.dollars, 1_000)
+        self.assertAlmostEqual(g.cash, cash - 900 * g.usd)
+        self.assertAlmostEqual(s.cost, 900 * g.usd)
+        owed = g.committed()
+        g.pay_with_dollars = True
+        self.assertAlmostEqual(owed - g.committed(), 1_000 * g.usd)
+        g.pay_with_dollars, g.cash = False, 100
+        with self.assertRaisesRegex(Refused, "keep your dollars"):
+            g.order("us", "quad", 100)
+        g.pay_with_dollars = True
+        g.order("us", "quad", 100)
+        self.assertAlmostEqual(g.dollars, 100)
 
     def test_selling_dollars_pays_iof(self):
         g = Game(1)
@@ -1295,13 +1304,6 @@ class Rules(unittest.TestCase):
         with self.assertRaises(Refused):
             g.advance()
 
-    def test_prohibited_products_unlock_together(self):
-        for unlocked in ((), ("ecig",)):
-            g = Game(1, unlocked)
-            for k in ("ecig", "pouch", "pesticide", "expired"):
-                self.assertEqual(g.available(k), bool(unlocked))
-            self.assertTrue(g.available("cigarette"))
-
     def test_police_raid(self):
         g = self.raid(100_000, ecig=30)
         self.assertEqual(g.smuggled_share(), 0)
@@ -1346,8 +1348,7 @@ class Rules(unittest.TestCase):
         g.received, g.traded = 30, 4_000_000
         for tier in range(1, 6):
             g.upgrade_radar()
-            self.assertEqual((g.radar, g.available("km")), (tier, tier >= 3))
-        self.assertTrue(g.available("km"))
+            self.assertEqual((g.radar, UNLOCKS["km"].now(g) >= 90), (tier, tier >= 3))
         self.assertEqual(g.radar_left(), float("inf"))
 
     def test_lost_cargo_gives_the_radar_limit_back(self):
@@ -1379,6 +1380,476 @@ class Rules(unittest.TestCase):
         q = lambda t: g.quote("us", "car", 100, "sea", "fob", True, t)["total"]
         for trick in ("code", "value", "quantity"):
             self.assertLess(q(trick), q("none"))
+
+    def test_seasons_are_learned_by_selling(self):
+        g = Game(1)
+        st = g.stock["toy"]
+        st.qty, st.cost = 10**6, 200
+        g.products["toy"].license = False
+        for _ in range(25):
+            g.sell()
+            self.assertFalse(g.knows_season("toy"))
+        st.qty = 0                   # weeks without sales don't count
+        g.sell()
+        self.assertFalse(g.knows_season("toy"))
+        st.qty, g.log = 10**6, []
+        g.sell()
+        self.assertTrue(g.knows_season("toy"))
+        self.assertIn("SEASONS UNLOCKED", " ".join(g.log))
+        self.assertIn(g.best_months("toy")[0], " ".join(g.log))
+        self.assertFalse(g.knows_season("quad"))
+
+    def test_sales_are_recorded_every_week(self):
+        g = Game(1)
+        g.stock["quad"].qty, g.stock["quad"].cost = 60, 200
+        for g.week in range(1, 60):
+            g.sell()
+        records = g.stock["quad"].records
+        self.assertEqual([r[0] for r in records], list(range(8, 60)))       # one year, also the weeks without stock
+        self.assertEqual(records[-1][4], 0)
+        self.assertEqual(g.stock["car"].records, [])
+
+    def test_category_weights(self):
+        g, other = Game(1), Game(2)
+        legal = {k for k, p in g.products.items() if not p.prohibited}
+        self.assertEqual(set(PLACES), legal)
+        self.assertEqual(g.weights, Game(1).weights)
+        self.assertNotEqual(g.weights, other.weights)
+        for key, (main, second) in PLACES.items():
+            if second:
+                self.assertLess(g.weights[second][key], g.weights[main][key])
+        for c, weights in g.weights.items():
+            self.assertGreater(sum(k in weights for k, x in PLACES.items() if x[0] == c), 1)
+            for k in weights:                # every product with the same share: the category has it too
+                g.stock[k].sold, g.stock[k].market = [30] * 8, [100] * 8
+            self.assertAlmostEqual(g.category_share(c), .3)
+        g = Game(1)
+        g.weights["tech"] = {"notebook": 3, "solar": 1}
+        g.stock["notebook"].sold, g.stock["notebook"].market = [40] * 8, [100] * 8
+        self.assertAlmostEqual(g.category_share("tech"), .3)
+
+    def test_the_offer_needs_a_category(self):
+        for share, offer in ((.46, True), (.44, False)):
+            g = Game(1)
+            g.analyst, g.week, g.revenue = True, 60, [2_000_000] * 52
+            g.category_share = lambda c: share if c == "food" else 0
+            g.multinational()
+            self.assertEqual(g.offer is not None, offer)
+
+    def test_two_products_are_studied_every_year(self):
+        g = Game(1)
+        g.study()
+        self.assertEqual(g.studied, [])          # nobody to do it
+        g.forwarder, g.cash = "omega", 10**7
+        g.hire_supply_analyst()
+        g.stock["wine"].sold = [5]
+        g.study()
+        self.assertEqual((len(g.studied), g.studied[0]), (2, "wine"))
+        self.assertIn("of Drinks", " ".join(g.log))
+        g.week = 51
+        g.study()
+        self.assertEqual(len(g.studied), 2)
+        g.supply_analyst, g.forwarder, g.week = False, "km", 52
+        g.study()
+        self.assertEqual(len(g.studied), 2)
+        g.hire_km_analyst()
+        g.study()
+        self.assertEqual(len(set(g.studied)), 4)
+        self.assertIn("Keller + Müller's data analyst", g.log[-1])
+
+    def test_km_analyst(self):
+        g = Game(1)
+        g.cash = 10**7
+        self.assertRaises(Refused, g.hire_km_analyst)
+        g.forwarder = "km"
+        g.hire_km_analyst()
+        self.assertEqual(g.cash, 10**7 - 12_000)
+        self.assertRaises(Refused, g.hire_km_analyst)
+        g.hire_forwarder("gsb")
+        self.assertTrue(g.analyst and not g.km_analyst)
+
+    # ---- what each run unlocks
+    def test_milestones_only_count_in_the_next_run(self):
+        g = Game(1, ())
+        g.received = 3
+        self.assertIn("MILESTONE: Receive 3 shipments", " ".join(g.advance()))
+        self.assertIn("china", g.earned)
+        self.assertFalse(g.available("china"))
+        self.assertNotIn("MILESTONE: Receive 3", " ".join(g.advance()))      # only once
+        self.assertTrue(Game(1, g.earned).available("china"))
+        self.assertNotIn("china", Game(1, g.earned).earned)
+
+    def test_every_milestone_can_be_reached(self):
+        g = Game(1, ())
+        g.received, g.traded, g.total_sales, g.cash, g.radar = 20, 300_000, 3_000_000, 600_000, 3
+        g.week, g.omega_weeks, g.raids, g.room = 90, 26, 1, True
+        g.licenses, g.feats = set(list(g.products)[:4]), {"cheated", "threw away"}
+        for s in g.stock.values():
+            s.weeks_sold = 20
+        g.delivered_by = {k: 20 for k in SUPPLIERS}
+        g.shipments = [None] * 4
+        g.earn()
+        self.assertEqual(set(g.earned), set(UNLOCKS))
+        self.assertTrue(all(g.title(k) for k in UNLOCKS))
+        self.assertFalse(any(m.now(Game(1, ())) >= m.goal for m in UNLOCKS.values()))
+
+    def test_locked_suppliers_never_leave_a_product_without_one(self):
+        g = Game(1, [k for k, m in UNLOCKS.items() if m.kind != "supplier"])
+        for key, p in g.products.items():
+            for country in p.fob:
+                self.assertTrue(g.suppliers(country, key), (country, key))
+        g = Game(1, ())
+        self.assertNotIn("ohmbrook", g.suppliers("us", "quad"))
+        with self.assertRaises(Refused):
+            g.order("us", "quad", 200, supplier="ohmbrook")
+        g = Game(1, ["ohmbrook"])
+        g.roster["ohmbrook*"], g.closed["ohmbrook"] = g.roster["ohmbrook"], None
+        self.assertIn("ohmbrook*", g.suppliers("us", "quad"))
+
+    def test_locked_services(self):
+        g = Game(1, ["omega"])
+        g.cash = 10**7
+        for act in (lambda: g.buy_dollars(100), lambda: g.hire_forwarder("km")):
+            self.assertRaisesRegex(Refused, "Still locked", act)
+        g.hire_forwarder("omega")
+        self.assertRaisesRegex(Refused, "Still locked", g.hire_omega_analyst)
+        self.assertRaisesRegex(Refused, "Still locked", g.hire_supply_analyst)
+        g.advance()
+        self.assertEqual(g.omega_weeks, 1)
+
+    def test_locked_products_dont_count_in_the_category(self):
+        g = Game(1, ())
+        g.stock["quad"].sold, g.stock["quad"].market = [50], [100]
+        g.stock["car"].sold, g.stock["car"].market = [50], [100]
+        self.assertAlmostEqual(g.category_share("vehicles"), .5)
+        self.assertLess(Game(1).weight("quad")[0][1], g.weight("quad")[0][1])
+
+    def test_giving_up_ends_the_run_with_its_milestones(self):
+        g = Game(1, ())
+        g.received = 3
+        g.give_up()
+        self.assertEqual((g.over, g.earned), ("quit", ["china"]))
+        self.assertRaises(Refused, g.give_up)
+
+    # ---- prohibited products that a president allows for some weeks
+    def elections(self, seed=1, unlocked=tuple(UNLOCKS)):
+        g = Game(seed, unlocked)
+        g.week, g.cash = 73, 10**7
+        g.advance()
+        return g
+
+    def test_presidents_allow_prohibited_products(self):
+        counts = set()
+        for seed in range(40):
+            g = self.elections(seed)
+            counts.add(len(g.legal_until))
+            self.assertEqual(set(g.legal_until.values()), {74 + 8 + 8})
+            for k in g.grey_zone:
+                self.assertEqual(g.products[k].prohibited, k not in g.legal_until)
+        self.assertEqual(counts, {1, 2, 3, 4})
+        self.assertFalse(self.elections(1, ()).legal_until)          # not before you unlock them
+        while g.week < 89:
+            g.advance()
+        self.assertTrue(g.legal_until)
+        self.assertIn("PROHIBITED AGAIN", " ".join(g.advance()))
+        self.assertTrue(all(g.products[k].prohibited for k in g.grey_zone))
+        self.assertFalse(g.legal_until)
+
+    def test_legal_ones_are_normal_products(self):
+        g = self.elections()
+        key = next(iter(g.legal_until))
+        g.hire_forwarder("tradexperts")
+        country = next(iter(g.products[key].fob))
+        g.order(country, key, 100, mode="air")
+        self.assertRaises(Refused, g.order, country, key, 100, trick="disguise")
+        self.assertRaises(Refused, g.request_license, key)
+        self.assertIsNone(g.best_source(key))        # the analyst doesn't risk it
+
+    def test_the_police_only_counts_what_was_sold_prohibited(self):
+        g = self.elections()
+        key = next(iter(g.legal_until))
+        st = g.stock[key]
+        st.sold, st.market = [50] * 8, [100] * 8
+        self.assertEqual(g.smuggled_share(), 0)
+        g.week = g.legal_until[key]
+        g.ban_again()
+        st.sold[-1] = 0                              # the first week after the ban
+        self.assertEqual(g.smuggled_share(), 0)
+        g.week += 1
+        st.sold = [50] * 8
+        self.assertAlmostEqual(g.smuggled_share(), .5 * 2 / 8)
+
+    def test_what_arrives_after_the_ban_is_seized(self):
+        g = self.elections()
+        key = next(iter(g.legal_until))
+        g.week = g.legal_until[key] - 1
+        s = g.order(next(iter(g.products[key].fob)), key, 100, mode="air")
+        for _ in range(3):
+            g.advance()
+        self.assertNotIn(s, g.shipments)
+        self.assertEqual(g.stock[key].qty, 0)
+
+    # ---- warehouse
+    def test_what_doesnt_fit_waits_at_the_port_and_pays(self):
+        g = Game(1)
+        self.assertEqual(set(VOLUME), set(g.products))
+        self.assertEqual(g.store("quad", 1_500, 100), 500)           # 60 cubic meters are 1,000 tires
+        self.assertEqual((g.stock["quad"].qty, g.stock["quad"].cost, g.port[0]["qty"]), (1_000, 100, 500))
+        cash = g.cash
+        g.stock["quad"].qty -= 200
+        g.move_in()
+        self.assertEqual((g.stock["quad"].qty, g.port[0]["qty"]), (1_000, 300))
+        self.assertAlmostEqual(g.cash, cash - 300 * 100 * .02)
+        g.cash = 100_000
+        g.buy_warehouse()
+        self.assertEqual((g.cash, g.port, g.stock["quad"].qty), (40_000, [], 1_300))
+        self.assertRaises(Refused, g.buy_warehouse)          # not enough cash
+        g.cash = 10**7
+        g.buy_warehouse()
+        g.buy_warehouse()
+        self.assertEqual(g.capacity(), 4_000)
+        self.assertRaises(Refused, g.buy_warehouse)          # there are only 4
+        self.assertEqual(sorted(x[1] for x in WAREHOUSES), [x[1] for x in WAREHOUSES])
+
+    def test_a_delivery_without_space(self):
+        g = Game(1)
+        g.rng.random = lambda: .5
+        g.store("car", 750, 10)
+        g.cash = 10**7
+        s = g.order("us", "quad", 100, mode="air")
+        while s in g.shipments:
+            events = g.advance()
+        self.assertIn("NO SPACE", " ".join(events))
+
+    def test_km_warehouse(self):
+        g = Game(1)
+        self.assertRaises(Refused, g.rent_km_space)          # only for their clients
+        g.forwarder = "km"
+        g.rent_km_space()
+        self.assertEqual((g.cash, g.capacity()), (148_500, 1_560))
+        self.assertEqual(g.store("quad", 2_000, 10), 0)
+        self.assertRaises(Refused, g.leave_km_space)         # it isn't empty
+        g.analyst = g.km_analyst = True
+        self.assertRaises(Refused, g.hire_forwarder, "gsb")
+        self.assertEqual((g.forwarder, g.km_analyst), ("km", True))      # nothing changed
+        g.stock["quad"].qty = 900
+        g.hire_forwarder("gsb")
+        self.assertEqual(g.capacity(), 60)
+
+    def test_perishables_expire_at_the_port_too(self):
+        g = Game(1)
+        g.store("drink", 5_000, 1, expires=3)
+        self.assertEqual((g.stock["drink"].batches, g.port[0]["qty"]), ([[3, 4_000]], 1_000))
+        g.week = 3
+        g.expire()
+        self.assertEqual((g.stock["drink"].qty, g.port), (0, []))
+
+    # ---- how hard it is to sell
+    def test_who_sells_takes_the_difficulty_away(self):
+        g = Game(1)
+        self.assertEqual({SELLING.get(k, "easy") for k in g.products if k not in g.grey_zone}, set(DIFFICULTY))
+        hard = lambda: round(g.difficulty("emoto"), 3)
+        self.assertEqual((hard(), g.difficulty("car"), g.difficulty("quad"), g.difficulty("ecig")), (1, .25, 0, 0))
+        g.team = "intersales"
+        self.assertEqual(hard(), .225)
+        g.team = "manager"
+        self.assertEqual(hard(), .225)               # alone, without a team
+        g.salesmen = 5
+        self.assertEqual(hard(), 0)
+
+    def test_hard_products_sell_less(self):
+        def sold(team, salesmen=0):
+            total = 0
+            for seed in range(15):
+                g = Game(seed)
+                power = g.sales()
+                g.sales, g.team, g.salesmen = (lambda: power), team, salesmen        # only the difficulty changes
+                g.stock["solar"].qty = 10**6
+                g.sell()
+                total += g.stock["solar"].sold[-1]
+            return total
+        self.assertLess(sold("partner"), sold("intersales"))
+        self.assertLess(sold("intersales"), sold("manager", 5))
+
+    def test_every_legal_product_has_seasons(self):
+        g = Game(1)
+        for k, p in g.products.items():
+            self.assertEqual(bool(p.season), k not in g.grey_zone, k)
+            if p.season:
+                self.assertGreater(max(abs(x - 1) for x in p.season), .34, k)
+                self.assertAlmostEqual(sum(p.season) / 12, 1, delta=.04, msg=k)
+                self.assertTrue(g.best_months(k), k)
+
+    def test_the_partner_cant_sell_hard_products_and_the_analyst_notices(self):
+        g = Game(1)
+        g.stock["solar"].qty = 500
+        for _ in range(10):
+            g.sell()
+        self.assertEqual((g.stock["solar"].qty, sum(g.stock["solar"].sold)), (500, 0))
+        self.assertNotIn("DATA ANALYST", " ".join(g.log))        # nobody sees it without an analyst
+        g.analyst = True
+        g.sell()
+        g.sell()
+        self.assertEqual(sum("CAN'T SELL Solar panels" in e for e in g.log), 1)
+        g.team = "intersales"
+        for _ in range(5):
+            g.sell()
+        self.assertLess(g.stock["solar"].qty, 500)
+        self.assertEqual(g.noticed, set())
+
+    def test_a_bigger_share_sells_easier(self):
+        g = Game(1)
+        g.team = "intersales"
+        before = g.difficulty("car"), g.appeal("car"), g.appeal("quad")
+        for k in ("car", "quad", "ecig"):
+            g.stock[k].sold, g.stock[k].market = [20], [100]
+        self.assertAlmostEqual(g.difficulty("car"), before[0] / 2)
+        self.assertGreater(g.appeal("car"), before[1])
+        self.assertAlmostEqual(g.appeal("quad"), 1.125)
+        self.assertEqual(g.appeal("ecig"), 1)
+        g.stock["car"].sold = [90]
+        self.assertEqual((g.difficulty("car"), g.appeal("car")), (0, 1.25))
+        g.team, g.stock["solar"].sold, g.stock["solar"].market = "partner", [90], [100]
+        self.assertEqual(g.appeal("solar"), 0)
+
+    def test_consolidation_is_unlocked_by_a_run(self):
+        g = Game(1, ())
+        orders = [dict(country="us", key="quad", qty=60), dict(country="us", key="quad", qty=60)]
+        with self.assertRaisesRegex(Refused, "locked"):
+            g.consolidate(orders)
+        g.shipments = [None] * 4
+        g.earn()
+        self.assertIn("consolidation", g.earned)
+        Game(1, ["consolidation"]).consolidate(orders)
+
+    # ---- calendar and companies
+    def test_weeks_go_from_1_to_52(self):
+        g = Game(1)
+        self.assertEqual((g.when(0), g.when(51), g.when(52)), ("week 1", "week 52", "week 1 of year 2"))
+        g.week = 60
+        self.assertEqual((g.when(52), g.when(103), g.when(51), g.when(104)), ("week 1", "week 52", "week 52 of year 1", "week 1 of year 3"))
+        self.assertIn("week 39 of year 2", UNLOCKS["km"].how)
+
+    def test_every_company_has_a_logo_and_every_contract_a_person(self):
+        web = Path(__file__).with_name("web") / "src" / "lib"
+        logos = re.findall(r"^  '([^']+)': \['", (web / "logos.ts").read_text(), re.M)
+        people = dict(re.findall(r"'([^']+)': \{ who: '(\w+)'", (web / "people.ts").read_text()))
+        signs = {*BIG.values(), *(c[0] for c in CLIENTS)}
+        names = [*(s.name for s in SUPPLIERS.values()), *(n for c in NEW_NAMES.values() for n in c), *signs, *BUYERS.values()]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(sorted(logos), sorted(names))
+        self.assertEqual(set(people), signs)
+        self.assertEqual(len(set(people.values())), len(signs))
+        self.assertEqual(set(BIG), {k for k, p in Game(1).products.items() if p.big})
+        self.assertEqual(set(BUYERS), set(CATEGORIES))
+
+    def test_the_buyer_has_a_name(self):
+        g = Game(1)
+        g.analyst, g.week, g.revenue = True, 60, [2_000_000] * 52
+        g.category_share = lambda c: .5 if c == "drinks" else 0
+        g.multinational()
+        self.assertEqual(g.buyer, BUYERS["drinks"])
+        self.assertIn(f"{g.buyer} offers", g.log[-1])
+        g.answer_offer(False)
+        self.assertIn(f"{g.buyer} starts dumping", " ".join(g.log))
+
+    def test_a_customer_who_left_is_remembered_for_some_weeks(self):
+        g = Game(1)
+        g.accounts["quad"] = Account("quad", BIG["quad"], 10, 300, 0)
+        g.lose_account("quad", "gave up")
+        self.assertEqual((g.goodbyes[0]["name"], g.accounts), (BIG["quad"], {}))
+
+    # ---- suppliers of each run, and prices
+    def test_every_run_has_other_suppliers(self):
+        starts = set()
+        for seed in range(40):
+            for unlocked in (tuple(UNLOCKS), ()):
+                g = game.Game(seed, unlocked)
+                pool = g.pool()
+                self.assertTrue(g.missing)
+                self.assertLessEqual(len(g.missing), .5 * len(pool))
+                for k in g.products:
+                    self.assertTrue(not g.available(k) or any(g.suppliers(c, k) for c in g.products[k].fob if g.available(c)), k)
+                for c in game.COUNTRIES:
+                    self.assertTrue(not g.available(c) or any(g.trading(k) for k in pool if g.roster[k].country == c), c)
+                if unlocked:
+                    starts.add(frozenset(g.missing))
+        self.assertGreater(len(starts), 35)
+        with self.assertRaisesRegex(Refused, "isn't in the market yet"):
+            s = next(iter(g.missing))
+            g.order(g.roster[s].country, g.roster[s].sells[0], 5000, supplier=s)
+
+    def test_new_suppliers_come_every_3_months_but_never_all(self):
+        came = 0
+        for seed in range(30):
+            g = game.Game(seed, tuple(UNLOCKS))
+            for g.week in range(1, 300):
+                before = set(g.missing)
+                g.newcomers()
+                arrived = before - g.missing
+                came += len(arrived)
+                self.assertTrue(not arrived or g.week % 13 == 0 and len(arrived) <= 3)
+            self.assertTrue(g.missing)
+        self.assertGreater(came, 30 * 5)
+
+    def test_supplier_prices_change_when_each_country_does(self):
+        weeks = dict(us=26, china=26, dubai=26, japan=26, germany=13, france=13, mexico=52, canada=None, argentina=None)
+        g, up, down = Game(3), 0, 0
+        for g.week in range(1, 521):
+            before = {(k, x): g.level(k, x) for k, s in g.roster.items() for x in s.sells}
+            g.reprice()
+            for (k, x), old in before.items():
+                new, every = g.level(k, x), weeks[g.roster[k].country]
+                if new != old:
+                    self.assertTrue(every and g.week % every == 0, (k, g.week))
+                    low, high = g.price_range(x)
+                    self.assertTrue(low <= new <= high)
+                    up, down = up + (new > old), down + (new < old)
+        self.assertTrue(.5 < up / down < 2, (up, down))
+        self.assertEqual({c for (k, _) in g.prices for c in [g.roster[k].country]}, {c for c, w in weeks.items() if w})
+
+    def test_price_news_are_only_about_what_you_trade(self):
+        g = Game(1)
+        g.week = 26
+        g.reprice()
+        self.assertEqual(g.log, [])
+        g.stock["quad"].qty = 5
+        for g.week in range(52, 520, 26):
+            g.reprice()
+        self.assertTrue(g.log)
+        self.assertTrue(all(e.startswith("SUPPLIER PRICES CHANGED: Quad bike tires from") and "Notebooks" not in e for e in g.log))
+
+    def test_unreliable_suppliers_are_cheaper_and_later(self):
+        for a in SUPPLIERS.values():
+            for b in SUPPLIERS.values():
+                if a.country == b.country and set(a.sells) & set(b.sells) and a.late > b.late + .05:
+                    self.assertLess(a.price, b.price, (a.name, b.name))
+
+    def test_a_high_price_makes_it_harder_to_sell(self):
+        g = Game(1)
+        usual = g.products["quad"].price
+        def extra(x):
+            g.set_price("quad", usual * x)
+            return round(g.overpriced("quad"), 3)
+        g.team, g.manager_salary, g.salesmen = "manager", 20_000, 10
+        self.assertEqual([extra(x) for x in (.5, 1, 2, 2.5, 3, 9)], [0, 0, 0, .5, 1, 1])
+        g.team = "partner"
+        self.assertEqual([extra(x) for x in (1, 1.5, 2)], [0, .5, 1])
+
+        def sold(x):
+            total = 0
+            for seed in range(30):
+                g = Game(seed)
+                g.team, g.manager_salary, g.salesmen, g.analyst = "manager", 20_000, 10, True
+                g.stock["quad"].qty, g.stock["quad"].reach = 10**6, 1
+                g.set_price("quad", usual * x)
+                g.sell()
+                total += g.stock["quad"].sold[-1]
+            return total
+        units = [sold(x) for x in (.7, 1, 1.5, 2, 2.5, 3)]
+        self.assertEqual(units, sorted(units, reverse=True))
+        self.assertEqual(units[-1], 0)
+        self.assertGreater(units[-2], 0)
 
 
 if __name__ == "__main__":
